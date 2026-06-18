@@ -1,0 +1,3293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budget Tracker</title>
+<script type="module">
+  import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+  window.pdfjsLib = pdfjsLib;
+</script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d2e;
+    --surface2: #242740;
+    --surface3: #2e3250;
+    --border: #2e3250;
+    --text: #e2e8f0;
+    --text-muted: #8892a4;
+    --green: #22c55e;
+    --green-dim: #16a34a33;
+    --red: #ef4444;
+    --red-dim: #dc262633;
+    --blue: #3b82f6;
+    --blue-dim: #2563eb33;
+    --yellow: #f59e0b;
+    --yellow-dim: #d9770633;
+    --purple: #a855f7;
+    --purple-dim: #7c3aed33;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow: 0 2px 12px rgba(0,0,0,.35);
+  }
+  body.light {
+    --bg: #f0f2f7;
+    --surface: #ffffff;
+    --surface2: #f0f2f7;
+    --surface3: #e2e6ef;
+    --border: #dde1eb;
+    --text: #1a1d2e;
+    --text-muted: #6b7280;
+    --green-dim: #dcfce7;
+    --red-dim: #fee2e2;
+    --blue-dim: #dbeafe;
+    --yellow-dim: #fef3c7;
+    --purple-dim: #f3e8ff;
+    --shadow: 0 2px 12px rgba(0,0,0,.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; min-height: 100vh; transition: background .2s, color .2s; }
+
+  /* HEADER */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; box-shadow: var(--shadow); }
+  header h1 { font-size: 20px; font-weight: 800; color: var(--text); display: flex; align-items: center; gap: 10px; }
+  header h1 span { font-size: 22px; }
+  .period-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .period-btn-group { display: flex; background: var(--surface2); border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); }
+  .period-btn { background: none; border: none; color: var(--text-muted); padding: 6px 14px; cursor: pointer; font-size: 13px; transition: all .15s; }
+  .period-btn.active { background: var(--blue); color: #fff; font-weight: 600; }
+  .period-btn:hover:not(.active) { background: var(--border); color: var(--text); }
+  .nav-arrow { background: var(--surface2); border: 1px solid var(--border); color: var(--text); width: 32px; height: 32px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; transition: background .15s; }
+  .nav-arrow:hover { background: var(--border); }
+  #period-label { font-size: 14px; font-weight: 600; color: var(--text); min-width: 140px; text-align: center; }
+  .theme-toggle { background: var(--surface2); border: 1px solid var(--border); color: var(--text); width: 34px; height: 34px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; transition: all .15s; flex-shrink: 0; }
+  .theme-toggle:hover { background: var(--border); }
+
+  /* STAT BAR */
+  .stat-bar { background: var(--surface); border-bottom: 1px solid var(--border); display: flex; gap: 0; overflow-x: auto; }
+  .stat-item { flex: 1; min-width: 140px; padding: 12px 20px; border-right: 1px solid var(--border); }
+  .stat-item:last-child { border-right: none; }
+  .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px; }
+  .stat-value { font-size: 18px; font-weight: 700; }
+  .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .green { color: var(--green); }
+  .red { color: var(--red); }
+  .blue { color: var(--blue); }
+  .yellow { color: var(--yellow); }
+
+  /* TABS */
+  .tabs { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; gap: 0; overflow-x: auto; }
+  .tab { background: none; border: none; color: var(--text-muted); padding: 14px 18px; cursor: pointer; font-size: 13px; font-weight: 500; border-bottom: 2px solid transparent; transition: all .15s; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .tab.active { color: var(--blue); border-bottom-color: var(--blue); font-weight: 700; }
+  .tab:hover:not(.active) { color: var(--text); }
+  .tab-panel { display: none; padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .tab-panel.active { display: block; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+  .card-title { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .7px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .stat-card { display: flex; flex-direction: column; gap: 6px; }
+  .stat-card .icon { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 6px; }
+  .stat-card .big-val { font-size: 28px; font-weight: 800; letter-spacing: -.5px; }
+  .stat-card .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+  .stat-card .caption { font-size: 12px; color: var(--text-muted); }
+  .bg-green { background: var(--green-dim); }
+  .bg-red { background: var(--red-dim); }
+  .bg-blue { background: var(--blue-dim); }
+  .bg-yellow { background: var(--yellow-dim); }
+
+  /* BREAKDOWN TABLE */
+  .breakdown-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .breakdown-row:last-child { border-bottom: none; }
+  .breakdown-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .breakdown-cat { flex: 1; font-size: 13px; }
+  .breakdown-amt { font-size: 13px; font-weight: 600; }
+  .breakdown-pct { font-size: 11px; color: var(--text-muted); width: 36px; text-align: right; }
+
+  /* FORMS */
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  input, select, textarea { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); padding: 9px 12px; font-size: 14px; width: 100%; transition: border .15s; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+  input::placeholder { color: var(--text-muted); }
+  select option { background: var(--surface2); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: var(--radius-sm); border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: all .15s; }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-success { background: var(--green); color: #fff; }
+  .btn-success:hover { background: #16a34a; }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); padding: 5px 10px; font-size: 12px; }
+  .btn-danger:hover { background: var(--red-dim); }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); padding: 5px 10px; font-size: 12px; }
+  .btn-ghost:hover { background: var(--border); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; padding: 10px 14px; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; }
+  th:hover { color: var(--text); }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-income { background: var(--green-dim); color: var(--green); }
+  .badge-expense { background: var(--red-dim); color: var(--red); }
+  .filter-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-row input, .filter-row select { max-width: 200px; }
+
+  /* PROGRESS BAR */
+  .progress-wrap { background: var(--surface2); border-radius: 99px; height: 10px; overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: 99px; transition: width .5s ease; }
+  .progress-green { background: var(--green); }
+  .progress-blue { background: var(--blue); }
+  .progress-yellow { background: var(--yellow); }
+  .progress-red { background: var(--red); }
+
+  /* GOAL CARDS */
+  .goal-row { display: flex; flex-direction: column; gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+  .goal-row:last-child { border-bottom: none; }
+  .goal-header { display: flex; justify-content: space-between; align-items: center; }
+  .goal-title { font-weight: 600; }
+  .goal-meta { font-size: 12px; color: var(--text-muted); }
+
+  /* RECURRING */
+  .recurring-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .recurring-item:last-child { border-bottom: none; }
+  .recurring-info { flex: 1; }
+  .recurring-name { font-weight: 600; }
+  .recurring-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .toggle { position: relative; display: inline-block; width: 38px; height: 22px; }
+  .toggle input { display: none; }
+  .toggle-slider { position: absolute; inset: 0; background: var(--border); border-radius: 11px; cursor: pointer; transition: .2s; }
+  .toggle input:checked + .toggle-slider { background: var(--green); }
+  .toggle-slider:before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(16px); }
+
+  /* PAYSLIP IMPORT */
+  .import-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 24px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s; }
+  .import-zone:hover, .import-zone.drag-over { border-color: var(--blue); background: var(--blue-dim); }
+  .import-zone .import-icon { font-size: 32px; margin-bottom: 8px; }
+  .import-zone p { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
+  .import-result { margin-top: 16px; padding: 14px; border-radius: var(--radius-sm); font-size: 13px; display: none; }
+  .import-result.success { background: var(--green-dim); border: 1px solid var(--green); color: var(--green); }
+  .import-result.error { background: var(--red-dim); border: 1px solid var(--red); color: var(--red); }
+  .rates-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .rate-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; text-align: center; }
+  .rate-card .rate-val { font-size: 20px; font-weight: 800; margin: 6px 0 4px; }
+  .rate-card .rate-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 40px; color: var(--text-muted); }
+  .empty .empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+  /* CANVAS */
+  canvas { max-width: 100%; }
+
+  /* EDIT MODAL */
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 100; align-items: center; justify-content: center; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .modal-title { font-size: 16px; font-weight: 700; }
+  .modal-close { background: none; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; padding: 4px; }
+  .modal-close:hover { color: var(--text); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* WEEKLY BUDGET */
+  .budget-bar-wrap { background: var(--surface2); border-radius: 99px; height: 12px; overflow: hidden; margin: 10px 0 6px; }
+  .budget-bar { height: 100%; border-radius: 99px; transition: width .4s ease; }
+  .budget-weeks { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .budget-week-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .budget-week-label { width: 56px; color: var(--text-muted); flex-shrink: 0; }
+  .budget-week-bar-wrap { flex: 1; background: var(--surface2); border-radius: 99px; height: 8px; overflow: hidden; }
+  .budget-week-bar { height: 100%; border-radius: 99px; transition: width .3s; }
+  .budget-week-amt { width: 64px; text-align: right; font-weight: 600; flex-shrink: 0; }
+  .leftover-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--green-dim); border: 1px solid var(--green); border-radius: 20px; padding: 4px 12px; font-size: 12px; color: var(--green); font-weight: 600; margin-top: 8px; }
+  .leftover-pill.over { background: var(--red-dim); border-color: var(--red); color: var(--red); }
+
+  /* CALENDAR */
+  .cal-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .cal-title { font-size: 16px; font-weight: 700; flex: 1; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-dow { text-align: center; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; padding: 6px 0; }
+  .cal-day { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; min-height: 80px; padding: 6px; cursor: default; transition: border-color .15s; position: relative; overflow: hidden; }
+  .cal-day:hover { border-color: var(--blue); }
+  .cal-day.today { border-color: var(--blue); background: var(--blue-dim); }
+  .cal-day.other-month { opacity: .35; }
+  .cal-day.empty-day { background: none; border-color: transparent; min-height: 80px; }
+  .cal-day-num { font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
+  .cal-day.today .cal-day-num { color: var(--blue); }
+  .cal-tx { font-size: 10px; border-radius: 4px; padding: 2px 4px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .cal-tx.income { background: var(--green-dim); color: var(--green); }
+  .cal-tx.expense { background: var(--red-dim); color: var(--red); }
+  .cal-tx.savings { background: #14532d44; color: #4ade80; }
+  .cal-more { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .cal-day-total { font-size: 10px; font-weight: 700; margin-top: 4px; padding-top: 3px; border-top: 1px solid var(--border); }
+  @media (max-width: 600px) { .cal-day { min-height: 60px; } .cal-tx { display: none; } }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    header { padding: 12px 16px; }
+    .tab-panel { padding: 16px; }
+    .stat-bar .stat-item { min-width: 120px; padding: 10px 14px; }
+    .tabs { padding: 0 8px; }
+    .tab { padding: 12px 12px; font-size: 13px; }
+  }
+
+  /* OVERVIEW TAB */
+  .ov-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .ov-hero-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 20px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+  .ov-hero-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: var(--radius) var(--radius) 0 0; }
+  .ov-hero-card.accent-blue::before { background: var(--blue); }
+  .ov-hero-card.accent-green::before { background: var(--green); }
+  .ov-hero-card.accent-red::before { background: var(--red); }
+  .ov-hero-card.accent-purple::before { background: var(--purple); }
+  .ov-hero-card.accent-yellow::before { background: var(--yellow); }
+  .ov-hero-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .7px; display: flex; align-items: center; gap: 6px; }
+  .ov-hero-value { font-size: 30px; font-weight: 800; letter-spacing: -.5px; margin: 6px 0 2px; }
+  .ov-hero-sub { font-size: 12px; color: var(--text-muted); }
+
+  .ov-outgoings { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .ov-out-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+  .ov-out-icon { font-size: 20px; flex-shrink: 0; }
+  .ov-out-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+  .ov-out-value { font-size: 16px; font-weight: 800; margin-top: 2px; }
+  .ov-out-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+  .ov-bank-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; box-shadow: var(--shadow); display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .ov-bank-main { flex: 1; min-width: 200px; }
+  .ov-bank-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .7px; margin-bottom: 4px; }
+  .ov-bank-value { font-size: 32px; font-weight: 800; letter-spacing: -.5px; color: var(--blue); }
+  .ov-bank-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .ov-bank-input-row { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+  .ov-bank-input-row input { width: 150px; font-size: 13px; }
+
+  /* legacy ov-card kept for any remaining references */
+  .ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .ov-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--shadow); }
+  .ov-card .ov-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; }
+  .ov-card .ov-value { font-size: 26px; font-weight: 800; }
+  .ov-card .ov-sub { font-size: 12px; color: var(--text-muted); }
+  .ov-card .ov-icon { font-size: 22px; margin-bottom: 4px; }
+  .ov-spendable-pos { color: var(--green); }
+  .ov-spendable-neg { color: var(--red); }
+
+  .upcoming-list { display: flex; flex-direction: column; }
+  .upcoming-item { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .upcoming-item:last-child { border-bottom: none; }
+  .upcoming-date-col { min-width: 72px; }
+  .upcoming-day-badge { display: inline-block; background: var(--surface2); border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--text); border: 1px solid var(--border); }
+  .upcoming-days-until { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+  .upcoming-name { flex: 1; font-size: 13px; font-weight: 600; }
+  .upcoming-amount { font-size: 14px; font-weight: 700; text-align: right; min-width: 90px; }
+
+  /* QUICK-ADD + SUBCATEGORY TOGGLE */
+  .quick-add-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .subcat-toggle { display: flex; background: var(--surface2); border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); width: fit-content; margin-bottom: 12px; }
+  .subcat-btn { background: none; border: none; color: var(--text-muted); padding: 7px 16px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all .15s; }
+  .subcat-btn.active { background: var(--blue); color: #fff; }
+  .subcat-btn:hover:not(.active) { background: var(--border); color: var(--text); }
+  .badge-bill { background: #1e3a5f; color: #60a5fa; }
+  .badge-sub { background: #2d1b4e; color: #c084fc; }
+  .badge-savings { background: #14532d; color: #4ade80; }
+  .savings-account-row { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); }
+  .savings-account-row:last-child { border-bottom:none; }
+  .savings-account-name { flex:1; font-size:13px; font-weight:600; }
+  .savings-account-amt { font-size:13px; font-weight:700; color:var(--green); }
+  .savings-account-override { font-size:11px; color:var(--yellow); margin-left:4px; }
+
+  .section-gap { margin-bottom: 24px; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+  .flex-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .text-right { text-align: right; }
+  .mt-16 { margin-top: 16px; }
+  .fw-bold { font-weight: 700; }
+  .sort-icon { font-size: 10px; margin-left: 2px; }
+
+  /* PAYSLIPS TAB */
+  .payslip-row { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .payslip-row:last-child { border-bottom:none; }
+  .payslip-month-badge { font-weight:700; font-size:13px; min-width:80px; }
+  .payslip-meta { flex:1; font-size:12px; color:var(--text-muted); }
+  .payslip-amounts { font-size:12px; display:flex; gap:16px; flex-wrap:wrap; }
+  .payslip-actions { display:flex; gap:6px; }
+  .comparison-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .comparison-table th { text-align:left; font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px; padding:6px 8px; border-bottom:2px solid var(--border); }
+  .comparison-table td { padding:8px; border-bottom:1px solid var(--border); }
+  .comparison-table tr:last-child td { border-bottom:none; }
+  .comparison-table .col-net { color:var(--green); font-weight:700; }
+  .comparison-table .col-tax { color:var(--red); }
+  .pin-set-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+  /* AUTH SCREEN */
+  #auth-screen { position:fixed; inset:0; background:var(--bg); z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; transition:background .2s; }
+  #auth-screen.hidden { display:none; }
+  .auth-box { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:36px 32px; width:100%; max-width:420px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:20px; }
+  .auth-logo { text-align:center; font-size:36px; }
+  .auth-title { font-size:22px; font-weight:800; text-align:center; letter-spacing:-.3px; }
+  .auth-sub { font-size:13px; color:var(--text-muted); text-align:center; }
+  .profile-list { display:flex; flex-direction:column; gap:10px; }
+  .profile-btn { display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface2); cursor:pointer; transition:all .15s; text-align:left; width:100%; }
+  .profile-btn:hover { border-color:var(--blue); background:var(--blue-dim); }
+  .profile-avatar { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:800; color:#fff; flex-shrink:0; }
+  .profile-name { font-size:15px; font-weight:700; }
+  .profile-hint { font-size:12px; color:var(--text-muted); margin-top:2px; }
+  .profile-lock { margin-left:auto; font-size:16px; }
+  .auth-divider { display:flex; align-items:center; gap:10px; color:var(--text-muted); font-size:12px; }
+  .auth-divider::before, .auth-divider::after { content:''; flex:1; height:1px; background:var(--border); }
+  .auth-error { color:var(--red); font-size:13px; text-align:center; display:none; }
+  .auth-back { background:none; border:none; color:var(--text-muted); font-size:13px; cursor:pointer; text-decoration:underline; align-self:center; }
+  .auth-back:hover { color:var(--text); }
+  .auth-type-row { display:flex; gap:8px; }
+  .auth-type-btn { flex:1; padding:8px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface2); color:var(--text-muted); cursor:pointer; font-size:12px; font-weight:600; transition:all .15s; text-align:center; }
+  .auth-type-btn.active { border-color:var(--blue); background:var(--blue-dim); color:var(--blue); }
+
+  /* PROFILE SWITCHER IN HEADER */
+  .profile-switcher { position:relative; flex-shrink:0; }
+  .profile-switcher-btn { display:flex; align-items:center; gap:8px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:5px 10px 5px 6px; cursor:pointer; font-size:13px; font-weight:600; color:var(--text); transition:all .15s; }
+  .profile-switcher-btn:hover { background:var(--border); }
+  .ps-avatar { width:26px; height:26px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#fff; flex-shrink:0; }
+  .profile-dropdown { position:absolute; top:calc(100% + 6px); right:0; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); min-width:210px; box-shadow:var(--shadow); z-index:150; overflow:hidden; }
+  .profile-dropdown.hidden { display:none; }
+  .pd-item { display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; font-size:13px; transition:background .1s; width:100%; border:none; background:none; color:var(--text); text-align:left; }
+  .pd-item:hover { background:var(--surface2); }
+  .pd-item.pd-active { color:var(--blue); font-weight:700; }
+  .pd-item.pd-danger { color:var(--red); }
+  .pd-divider { height:1px; background:var(--border); }
+  .pd-section-label { padding:6px 14px; font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.6px; }
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-box" id="auth-box">
+    <!-- rendered by renderAuthScreen() -->
+  </div>
+</div>
+
+<header>
+  <h1><span>💰</span> Budget Tracker</h1>
+  <div class="period-controls">
+    <div class="period-btn-group">
+      <button class="period-btn" data-p="day">Day</button>
+      <button class="period-btn" data-p="week">Week</button>
+      <button class="period-btn active" data-p="month">Month</button>
+      <button class="period-btn" data-p="year">Year</button>
+    </div>
+    <button class="nav-arrow" id="prev-btn">&#8249;</button>
+    <span id="period-label"></span>
+    <button class="nav-arrow" id="next-btn">&#8250;</button>
+    <div class="profile-switcher" id="profile-switcher">
+      <button class="profile-switcher-btn" id="profile-switcher-btn">
+        <span class="ps-avatar" id="ps-avatar">?</span>
+        <span id="ps-name">—</span>
+        <span style="font-size:10px;color:var(--text-muted);">▾</span>
+      </button>
+      <div class="profile-dropdown hidden" id="profile-dropdown"></div>
+    </div>
+    <button class="theme-toggle" id="theme-toggle-btn" title="Toggle light/dark mode">🌙</button>
+  </div>
+</header>
+
+<div class="stat-bar">
+  <div class="stat-item">
+    <div class="stat-label">Income</div>
+    <div class="stat-value green" id="hdr-income">$0.00</div>
+    <div class="stat-sub" id="hdr-income-sub"></div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-label">Expenses</div>
+    <div class="stat-value red" id="hdr-expenses">$0.00</div>
+    <div class="stat-sub" id="hdr-expenses-sub"></div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-label">Savings</div>
+    <div class="stat-value" id="hdr-savings">$0.00</div>
+    <div class="stat-sub" id="hdr-savings-sub"></div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-label">Spend / Day</div>
+    <div class="stat-value blue" id="hdr-daily">$0.00</div>
+    <div class="stat-sub" id="hdr-daily-sub"></div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-label">Save / Day</div>
+    <div class="stat-value yellow" id="hdr-save-day">$0.00</div>
+    <div class="stat-sub" id="hdr-save-sub"></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="overview">🏠 Overview</button>
+  <button class="tab" data-tab="dashboard">📊 Dashboard</button>
+  <button class="tab" data-tab="transactions">💳 Transactions</button>
+  <button class="tab" data-tab="recurring">🔄 Recurring</button>
+  <button class="tab" data-tab="goals">🎯 Goals</button>
+  <button class="tab" data-tab="calendar">📅 Calendar</button>
+  <button class="tab" data-tab="payslips">🧾 Payslips</button>
+</div>
+
+<!-- OVERVIEW TAB -->
+<div class="tab-panel active" id="tab-overview">
+
+  <!-- Hero row: payday / net pay / spendable -->
+  <div class="ov-hero section-gap">
+    <div class="ov-hero-card accent-blue">
+      <div class="ov-hero-label">📅 Next Payday</div>
+      <div class="ov-hero-value blue" id="ov-payday-date">—</div>
+      <div class="ov-hero-sub" id="ov-payday-days"></div>
+    </div>
+    <div class="ov-hero-card accent-green">
+      <div class="ov-hero-label">💵 Expected Net Pay</div>
+      <div class="ov-hero-value green" id="ov-net-pay">—</div>
+      <div class="ov-hero-sub" id="ov-net-pay-sub"></div>
+    </div>
+    <div class="ov-hero-card accent-green">
+      <div class="ov-hero-label">💳 Spendable Balance</div>
+      <div class="ov-hero-value ov-spendable-pos" id="ov-spendable">€0.00</div>
+      <div class="ov-hero-sub" id="ov-spendable-sub">income − bills − subs − savings</div>
+    </div>
+  </div>
+
+  <!-- Outgoings row: bills / subs / savings -->
+  <div class="ov-outgoings section-gap">
+    <div class="ov-out-card">
+      <div class="ov-out-icon">🧾</div>
+      <div>
+        <div class="ov-out-label">Bills</div>
+        <div class="ov-out-value red" id="ov-bills">€0.00</div>
+        <div class="ov-out-sub" id="ov-bills-sub"></div>
+      </div>
+    </div>
+    <div class="ov-out-card">
+      <div class="ov-out-icon">🔁</div>
+      <div>
+        <div class="ov-out-label">Subscriptions</div>
+        <div class="ov-out-value" style="color:var(--purple)" id="ov-subs">€0.00</div>
+        <div class="ov-out-sub" id="ov-subs-sub"></div>
+      </div>
+    </div>
+    <div class="ov-out-card">
+      <div class="ov-out-icon">🏦</div>
+      <div style="flex:1;">
+        <div class="ov-out-label">Savings</div>
+        <div class="ov-out-value green" id="ov-savings-total">€0.00</div>
+        <div class="ov-out-sub" id="ov-savings-sub"></div>
+      </div>
+    </div>
+    <div id="ov-savings-accounts" style="display:contents;"></div>
+  </div>
+
+  <!-- Bank balance -->
+  <div class="ov-bank-card section-gap">
+    <div class="ov-bank-main">
+      <div class="ov-bank-label">🏦 Current Bank Balance</div>
+      <div class="ov-bank-value" id="ov-bank-value">Not set</div>
+      <div class="ov-bank-sub" id="ov-bank-sub">Enter your current balance to enable live tracking</div>
+    </div>
+    <div class="ov-bank-input-row">
+      <input type="number" id="ov-bank-input" placeholder="Enter amount" step="0.01">
+      <button class="btn btn-primary btn-sm" onclick="saveBankBalance()">Save</button>
+    </div>
+  </div>
+
+  <!-- Weekly budget + monthly leftover -->
+  <div class="grid-2 section-gap">
+    <div class="card">
+      <div class="card-title">🛒 Weekly Spend Budget
+        <span style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+          <input type="number" id="weekly-budget-input" placeholder="€/week" min="0" step="1"
+            style="width:90px;font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);">
+          <button class="btn btn-ghost btn-sm" onclick="saveWeeklyBudget()">Set</button>
+        </span>
+      </div>
+      <div id="weekly-budget-body">
+        <div style="font-size:12px;color:var(--text-muted);">Set a weekly budget above to track spending.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">💰 Monthly Leftover</div>
+      <div id="monthly-leftover-body">
+        <div style="font-size:12px;color:var(--text-muted);">Set a weekly budget to see monthly leftover.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upcoming 30 days -->
+  <div class="card">
+    <div class="card-title">📆 Upcoming — Next 30 Days</div>
+    <div class="upcoming-list" id="ov-upcoming-list">
+      <div class="empty"><div class="empty-icon">📭</div>No upcoming payments</div>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD TAB -->
+<div class="tab-panel" id="tab-dashboard">
+  <div class="grid-4 section-gap">
+    <div class="card stat-card">
+      <div class="icon bg-green">💵</div>
+      <div class="stat-label">Total Income</div>
+      <div class="big-val green" id="d-income">€0.00</div>
+      <div class="caption" id="d-income-cap"></div>
+    </div>
+    <div class="card stat-card">
+      <div class="icon bg-red">💸</div>
+      <div class="stat-label">Total Expenses</div>
+      <div class="big-val red" id="d-expenses">€0.00</div>
+      <div class="caption" id="d-expenses-cap"></div>
+    </div>
+    <div class="card stat-card">
+      <div class="icon bg-blue">📊</div>
+      <div class="stat-label">Net Savings</div>
+      <div class="big-val" id="d-savings">€0.00</div>
+      <div class="caption" id="d-savings-cap"></div>
+    </div>
+    <div class="card stat-card">
+      <div class="icon bg-yellow">📅</div>
+      <div class="stat-label">Daily Budget</div>
+      <div class="big-val blue" id="d-daily">€0.00</div>
+      <div class="caption" id="d-daily-cap">spend per day</div>
+    </div>
+  </div>
+
+  <div class="card section-gap">
+    <div class="card-title">📈 Spending by Category</div>
+    <div class="rates-grid" id="rates-grid"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">📊 Last 6 Months</div>
+      <canvas id="bar-chart" height="200"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">🥧 Expenses by Category</div>
+      <canvas id="pie-chart" height="200"></canvas>
+      <div id="pie-legend" style="margin-top:12px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TRANSACTIONS TAB -->
+<div class="tab-panel" id="tab-transactions">
+  <div class="card section-gap">
+    <div class="card-title">➕ Add Transaction</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Type</label>
+        <select id="tx-type">
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select id="tx-cat"></select>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <input type="text" id="tx-desc" placeholder="e.g. Monthly salary">
+      </div>
+      <div class="form-group">
+        <label>Amount (€)</label>
+        <input type="number" id="tx-amount" placeholder="0.00" min="0" step="0.01">
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="tx-date">
+      </div>
+    </div>
+    <button class="btn btn-primary" id="add-tx-btn">+ Add Transaction</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📋 Transactions</div>
+    <div class="filter-row">
+      <input type="text" id="tx-search" placeholder="🔍 Search...">
+      <select id="tx-filter-type">
+        <option value="">All types</option>
+        <option value="income">Income</option>
+        <option value="expense">Expense</option>
+      </select>
+      <select id="tx-filter-cat">
+        <option value="">All categories</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table id="tx-table">
+        <thead>
+          <tr>
+            <th data-sort="date">Date <span class="sort-icon">↕</span></th>
+            <th>Type</th>
+            <th data-sort="category">Category <span class="sort-icon">↕</span></th>
+            <th data-sort="desc">Description <span class="sort-icon">↕</span></th>
+            <th data-sort="amount" class="text-right">Amount <span class="sort-icon">↕</span></th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tx-tbody"></tbody>
+      </table>
+    </div>
+    <div id="tx-empty" class="empty" style="display:none;">
+      <div class="empty-icon">📭</div>
+      No transactions found
+    </div>
+    <div id="tx-total-row" class="flex-row mt-16" style="justify-content:flex-end; gap:24px;">
+      <span style="color:var(--text-muted); font-size:13px;">Showing: <span id="tx-count">0</span></span>
+      <span class="green fw-bold" id="tx-total-income">Income: $0.00</span>
+      <span class="red fw-bold" id="tx-total-expense">Expenses: $0.00</span>
+    </div>
+  </div>
+</div>
+
+<!-- RECURRING TAB -->
+<div class="tab-panel" id="tab-recurring">
+  <div class="card section-gap">
+    <div class="card-title">📄 Import Payslip (PDF)</div>
+    <div class="import-zone" id="import-zone">
+      <div class="import-icon">📂</div>
+      <strong>Drop your payslip PDF here</strong>
+      <p>or click to browse — reads Pay Date &amp; Net Pay automatically</p>
+      <input type="file" id="payslip-file" accept=".pdf" style="display:none">
+    </div>
+    <div class="import-result" id="import-result"></div>
+  </div>
+
+  <div class="card section-gap">
+    <div class="card-title">⚡ Quick-Add Bill or Subscription</div>
+    <div class="subcat-toggle">
+      <button class="subcat-btn active" id="qa-bill-btn" onclick="setQASubcat('bill')">🧾 Bill</button>
+      <button class="subcat-btn" id="qa-sub-btn" onclick="setQASubcat('subscription')">🔁 Subscription</button>
+      <button class="subcat-btn" id="qa-sav-btn" onclick="setQASubcat('savings')">🏦 Savings</button>
+    </div>
+    <div class="quick-add-grid">
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" id="qa-name" placeholder="e.g. Netflix">
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select id="qa-cat"></select>
+      </div>
+      <div class="form-group">
+        <label>Amount (€)</label>
+        <input type="number" id="qa-amount" placeholder="0.00" min="0" step="0.01">
+      </div>
+      <div class="form-group">
+        <label>Day of Month (1–31)</label>
+        <input type="number" id="qa-dom" placeholder="e.g. 1" min="1" max="31">
+      </div>
+    </div>
+    <button class="btn btn-primary" id="qa-add-btn">+ Add</button>
+  </div>
+
+  <div class="card section-gap">
+    <div class="card-title">➕ Add Recurring Item</div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:12px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:6px;">Subcategory</label>
+      <div class="subcat-toggle">
+        <button class="subcat-btn active" id="rec-subcat-none-btn" onclick="setRecSubcat(null)">None</button>
+        <button class="subcat-btn" id="rec-subcat-bill-btn" onclick="setRecSubcat('bill')">🧾 Bill</button>
+        <button class="subcat-btn" id="rec-subcat-sub-btn" onclick="setRecSubcat('subscription')">🔁 Subscription</button>
+        <button class="subcat-btn" id="rec-subcat-sav-btn" onclick="setRecSubcat('savings')">🏦 Savings</button>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" id="rec-name" placeholder="e.g. Monthly Rent">
+      </div>
+      <div class="form-group">
+        <label>Type</label>
+        <select id="rec-type">
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select id="rec-cat"></select>
+      </div>
+      <div class="form-group">
+        <label>Amount (€)</label>
+        <input type="number" id="rec-amount" placeholder="0.00" min="0" step="0.01">
+      </div>
+      <div class="form-group">
+        <label>Frequency</label>
+        <select id="rec-freq">
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly" selected>Monthly</option>
+          <option value="monthly-21st">Monthly (21st, Fri if weekend)</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </div>
+      <div class="form-group" id="rec-dom-group">
+        <label>Day of Month (1–31)</label>
+        <input type="number" id="rec-dom" placeholder="e.g. 1" min="1" max="31">
+      </div>
+      <div class="form-group" id="rec-start-group" style="display:none;">
+        <label>Start Date</label>
+        <input type="date" id="rec-start">
+      </div>
+    </div>
+    <button class="btn btn-primary" id="add-rec-btn">+ Add Recurring</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🔄 Recurring Items</div>
+    <div id="rec-list">
+      <div class="empty"><div class="empty-icon">🔄</div>No recurring items yet</div>
+    </div>
+  </div>
+</div>
+
+<!-- GOALS TAB -->
+<div class="tab-panel" id="tab-goals">
+  <div class="grid-2 section-gap">
+    <div class="card">
+      <div class="card-title">🎯 Monthly Savings Target</div>
+      <div class="form-group" style="margin-bottom:16px;">
+        <label>Target Amount (€)</label>
+        <input type="number" id="goal-monthly" placeholder="0.00" min="0" step="0.01">
+      </div>
+      <button class="btn btn-success" id="save-goal-btn">Save Goal</button>
+      <div id="monthly-goal-display" style="margin-top:20px; display:none;">
+        <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
+          <span id="monthly-goal-label" class="fw-bold"></span>
+          <span id="monthly-goal-pct" class="green fw-bold"></span>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-bar progress-green" id="monthly-goal-bar" style="width:0%"></div>
+        </div>
+        <div class="goal-meta mt-16" id="monthly-goal-meta"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">💰 Total Savings Target</div>
+      <div class="form-group" style="margin-bottom:16px;">
+        <label>Target Amount (€)</label>
+        <input type="number" id="goal-total" placeholder="e.g. 10000" min="0" step="0.01">
+      </div>
+      <button class="btn btn-success" id="save-total-goal-btn">Save Goal</button>
+      <div id="total-goal-display" style="margin-top:20px; display:none;">
+        <div class="flex-row" style="justify-content:space-between; margin-bottom:8px;">
+          <span id="total-goal-label" class="fw-bold"></span>
+          <span id="total-goal-pct" class="green fw-bold"></span>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-bar progress-blue" id="total-goal-bar" style="width:0%"></div>
+        </div>
+        <div class="goal-meta mt-16" id="total-goal-meta"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📅 Projections</div>
+    <div id="projections-grid" class="rates-grid"></div>
+  </div>
+</div>
+
+<!-- CALENDAR TAB -->
+<div class="tab-panel" id="tab-calendar">
+  <div class="card">
+    <div class="cal-nav">
+      <button class="nav-arrow" id="cal-prev">&#8249;</button>
+      <div class="cal-title" id="cal-title"></div>
+      <button class="nav-arrow" id="cal-next">&#8250;</button>
+      <button class="btn btn-ghost btn-sm" id="cal-today-btn" style="margin-left:8px;">Today</button>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div style="display:flex;gap:16px;margin-top:12px;flex-wrap:wrap;">
+      <span style="font-size:11px;display:flex;align-items:center;gap:4px;"><span class="cal-tx income" style="display:inline-block;width:10px;height:10px;border-radius:2px;"></span> Income</span>
+      <span style="font-size:11px;display:flex;align-items:center;gap:4px;"><span class="cal-tx expense" style="display:inline-block;width:10px;height:10px;border-radius:2px;"></span> Expense</span>
+      <span style="font-size:11px;display:flex;align-items:center;gap:4px;"><span class="cal-tx savings" style="display:inline-block;width:10px;height:10px;border-radius:2px;"></span> Savings</span>
+    </div>
+  </div>
+</div>
+
+<!-- PAYSLIPS TAB -->
+<div class="tab-panel" id="tab-payslips">
+  <div class="card section-gap">
+    <div class="card-title">🔐 Payslip PIN</div>
+    <div id="payslip-pin-body"></div>
+  </div>
+  <div class="card section-gap">
+    <div class="card-title">📄 Uploaded Payslips</div>
+    <div id="payslip-list-body"></div>
+  </div>
+  <div class="card section-gap">
+    <div class="card-title">📊 Month-by-Month Comparison</div>
+    <div id="payslip-compare-body"></div>
+  </div>
+</div>
+
+<!-- PROFILE SETTINGS MODAL -->
+<div class="modal-backdrop" id="profile-modal">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-header">
+      <div class="modal-title" id="profile-modal-title">Edit Profile</div>
+      <button class="modal-close" onclick="closeProfileModal()">✕</button>
+    </div>
+    <div class="form-group" style="margin-bottom:14px;">
+      <label>Name</label>
+      <input type="text" id="pm-name" placeholder="e.g. Alex" maxlength="30">
+    </div>
+    <div class="form-group" style="margin-bottom:14px;">
+      <label>Protection</label>
+      <div class="auth-type-row">
+        <button class="auth-type-btn active" id="pm-auth-none" onclick="setPMAuth('none')">None</button>
+        <button class="auth-type-btn" id="pm-auth-pin"  onclick="setPMAuth('pin')">PIN</button>
+        <button class="auth-type-btn" id="pm-auth-pwd"  onclick="setPMAuth('password')">Password</button>
+      </div>
+    </div>
+    <div id="pm-secret-row" class="form-group" style="margin-bottom:14px;display:none;">
+      <label id="pm-secret-label">PIN</label>
+      <input type="password" id="pm-secret" placeholder="Leave blank to keep current" autocomplete="new-password">
+    </div>
+    <div id="pm-confirm-row" class="form-group" style="margin-bottom:14px;display:none;">
+      <label>Confirm</label>
+      <input type="password" id="pm-secret-confirm" placeholder="Confirm" autocomplete="new-password">
+    </div>
+    <div id="pm-error" style="color:var(--red);font-size:12px;margin-bottom:10px;display:none;"></div>
+    <div class="flex-row">
+      <button class="btn btn-primary" onclick="saveProfileModal()">Save</button>
+      <button class="btn btn-ghost" onclick="closeProfileModal()">Cancel</button>
+      <button class="btn btn-danger" id="pm-delete-btn" onclick="deleteCurrentProfile()" style="margin-left:auto;">Delete Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- PIN MODAL -->
+<div class="modal-backdrop" id="pin-modal">
+  <div class="modal" style="max-width:320px;">
+    <div class="modal-header">
+      <div class="modal-title" id="pin-modal-title">Enter PIN</div>
+      <button class="modal-close" onclick="closePinModal()">✕</button>
+    </div>
+    <div class="form-group" style="margin-bottom:16px;">
+      <label id="pin-modal-label">PIN</label>
+      <input type="password" id="pin-input" placeholder="••••" maxlength="8" autocomplete="off">
+    </div>
+    <div id="pin-confirm-row" class="form-group" style="margin-bottom:16px;display:none;">
+      <label>Confirm PIN</label>
+      <input type="password" id="pin-confirm-input" placeholder="••••" maxlength="8" autocomplete="off">
+    </div>
+    <div id="pin-error" style="color:var(--red);font-size:12px;display:none;margin-bottom:8px;"></div>
+    <div class="flex-row">
+      <button class="btn btn-primary" id="pin-confirm-btn">Unlock</button>
+      <button class="btn btn-ghost" onclick="closePinModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-backdrop" id="edit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Edit Transaction</div>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Type</label>
+        <select id="edit-type">
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select id="edit-cat"></select>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <input type="text" id="edit-desc">
+      </div>
+      <div class="form-group">
+        <label>Amount (€)</label>
+        <input type="number" id="edit-amount" min="0" step="0.01">
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="edit-date">
+      </div>
+    </div>
+    <div class="flex-row mt-16">
+      <button class="btn btn-primary" id="save-edit-btn">Save Changes</button>
+      <button class="btn btn-ghost" id="cancel-edit-btn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- SAVINGS OVERRIDE MODAL -->
+<div class="modal-backdrop" id="savings-modal">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-header">
+      <div class="modal-title" id="savings-modal-title">Edit Savings Amount</div>
+      <button class="modal-close" onclick="closeSavingsModal()">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;" id="savings-modal-desc"></p>
+    <div class="form-group" style="margin-bottom:16px;">
+      <label>Amount for this month (€)</label>
+      <input type="number" id="savings-modal-input" min="0" step="0.01" placeholder="0.00">
+    </div>
+    <p style="font-size:11px;color:var(--text-muted);margin-bottom:16px;" id="savings-modal-default"></p>
+    <div class="flex-row">
+      <button class="btn btn-primary" onclick="saveSavingsOverride()">Save</button>
+      <button class="btn btn-ghost" onclick="resetSavingsOverride()">Reset to default</button>
+      <button class="btn btn-ghost" onclick="closeSavingsModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ─────────────────────────────────────────────────────────────────────
+const STORAGE_KEY    = 'budget_tracker_v1';   // legacy key (migration source)
+const REGISTRY_KEY   = 'budget_tracker_users';
+const USER_KEY_PFX   = 'budget_tracker_u_';
+
+const AVATAR_COLORS = ['#3b82f6','#22c55e','#a855f7','#f59e0b','#ef4444','#06b6d4','#ec4899'];
+function avatarColor(name) {
+  return AVATAR_COLORS[(name || '?').toUpperCase().charCodeAt(0) % AVATAR_COLORS.length];
+}
+function avatarInitial(name) { return (name || '?')[0].toUpperCase(); }
+
+// ─── REGISTRY ─────────────────────────────────────────────────────────────────
+function getRegistry() {
+  try { return JSON.parse(localStorage.getItem(REGISTRY_KEY)) || { profiles: [], activeId: null }; }
+  catch { return { profiles: [], activeId: null }; }
+}
+function saveRegistry(r) { localStorage.setItem(REGISTRY_KEY, JSON.stringify(r)); }
+
+function getActiveProfile() {
+  const reg = getRegistry();
+  return reg.profiles.find(p => p.id === reg.activeId) || null;
+}
+
+// ─── MIGRATION ────────────────────────────────────────────────────────────────
+function migrateV1IfNeeded() {
+  if (localStorage.getItem(REGISTRY_KEY)) return; // already migrated
+  const old = localStorage.getItem(STORAGE_KEY);
+  const id  = uid();
+  const reg = { profiles: [{ id, name: 'My Budget', pinHash: null, authType: 'none' }], activeId: id };
+  saveRegistry(reg);
+  if (old) localStorage.setItem(USER_KEY_PFX + id, old);
+}
+
+// ─── PER-USER STORAGE ─────────────────────────────────────────────────────────
+function loadData() {
+  const reg = getRegistry();
+  const id  = reg.activeId;
+  if (!id) return {};
+  try { return JSON.parse(localStorage.getItem(USER_KEY_PFX + id)) || {}; } catch { return {}; }
+}
+function saveData(d) {
+  const reg = getRegistry();
+  const id  = reg.activeId;
+  if (!id) return;
+  localStorage.setItem(USER_KEY_PFX + id, JSON.stringify(d));
+  // Sync shared recurring items to all other profiles
+  if (d.recurring) {
+    d.recurring.filter(r => r.shared).forEach(item => syncSharedRecurring(item, id));
+  }
+}
+function syncSharedRecurring(item, sourceId) {
+  const reg = getRegistry();
+  reg.profiles.forEach(p => {
+    if (p.id === sourceId) return;
+    const key = USER_KEY_PFX + p.id;
+    let pd = {};
+    try { pd = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
+    if (!pd.recurring) pd.recurring = [];
+    const idx = pd.recurring.findIndex(r => r.id === item.id);
+    if (idx >= 0) pd.recurring[idx] = item; else pd.recurring.push(item);
+    localStorage.setItem(key, JSON.stringify(pd));
+  });
+}
+
+// ─── SESSION AUTH ─────────────────────────────────────────────────────────────
+function getSessionId()    { return sessionStorage.getItem('budget_auth_id'); }
+function setSessionId(id)  { sessionStorage.setItem('budget_auth_id', id); }
+function clearSession()    { sessionStorage.removeItem('budget_auth_id'); }
+
+function checkSessionAuth() {
+  const reg = getRegistry();
+  const sid = getSessionId();
+  if (!sid) return false;
+  const prof = reg.profiles.find(p => p.id === sid);
+  if (!prof) return false;
+  // Update activeId to match session
+  reg.activeId = sid;
+  saveRegistry(reg);
+  return true;
+}
+
+// ─── AUTH SCREEN ──────────────────────────────────────────────────────────────
+let authTarget = null; // profile id being logged into
+
+function renderAuthScreen() {
+  document.getElementById('auth-screen').classList.remove('hidden');
+  const reg = getRegistry();
+  const box = document.getElementById('auth-box');
+
+  if (reg.profiles.length === 0) {
+    // First run — create profile
+    box.innerHTML = `
+      <div class="auth-logo">💰</div>
+      <div class="auth-title">Welcome to Budget Tracker</div>
+      <div class="auth-sub">Create your first profile to get started</div>
+      <div class="form-group">
+        <label>Your Name</label>
+        <input type="text" id="auth-new-name" placeholder="e.g. Alex" maxlength="30" autofocus>
+      </div>
+      <div class="form-group">
+        <label>Protection (optional)</label>
+        <div class="auth-type-row" id="auth-type-row">
+          <button class="auth-type-btn active" onclick="setAuthType('none')">None</button>
+          <button class="auth-type-btn" onclick="setAuthType('pin')">PIN</button>
+          <button class="auth-type-btn" onclick="setAuthType('password')">Password</button>
+        </div>
+      </div>
+      <div id="auth-secret-row" style="display:none;" class="form-group">
+        <label id="auth-secret-label">PIN / Password</label>
+        <input type="password" id="auth-new-secret" placeholder="Choose a PIN or password" autocomplete="new-password">
+      </div>
+      <div class="auth-error" id="auth-error"></div>
+      <button class="btn btn-primary" style="width:100%;" onclick="createFirstProfile()">Create Profile</button>`;
+    setTimeout(() => document.getElementById('auth-new-name')?.focus(), 50);
+    return;
+  }
+
+  // Profile picker
+  box.innerHTML = `
+    <div class="auth-logo">💰</div>
+    <div class="auth-title">Select Profile</div>
+    <div class="profile-list">
+      ${reg.profiles.map(p => `
+        <button class="profile-btn" onclick="authSelectProfile('${p.id}')">
+          <div class="profile-avatar" style="background:${avatarColor(p.name)}">${avatarInitial(p.name)}</div>
+          <div>
+            <div class="profile-name">${escHtml(p.name)}</div>
+            <div class="profile-hint">${p.authType !== 'none' ? (p.authType === 'pin' ? '🔒 PIN protected' : '🔒 Password protected') : 'No protection'}</div>
+          </div>
+          <div class="profile-lock">${p.authType !== 'none' ? '🔒' : '→'}</div>
+        </button>`).join('')}
+    </div>
+    <div class="auth-divider">or</div>
+    <button class="btn btn-ghost" style="width:100%;" onclick="showCreateProfileForm()">+ Add Profile</button>`;
+}
+
+let _authNewType = 'none';
+function setAuthType(type) {
+  _authNewType = type;
+  document.querySelectorAll('#auth-type-row .auth-type-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['none','pin','password'][i] === type);
+  });
+  const row = document.getElementById('auth-secret-row');
+  const lbl = document.getElementById('auth-secret-label');
+  if (row) {
+    row.style.display = type === 'none' ? 'none' : '';
+    if (lbl) lbl.textContent = type === 'pin' ? 'PIN (4–8 digits)' : 'Password';
+  }
+}
+
+async function createFirstProfile() {
+  const name = document.getElementById('auth-new-name')?.value.trim();
+  const errEl = document.getElementById('auth-error');
+  if (!name) { showAuthError('Please enter your name.'); return; }
+  let pinHash = null;
+  const secret = document.getElementById('auth-new-secret')?.value || '';
+  if (_authNewType !== 'none') {
+    if (secret.length < 4) { showAuthError('Must be at least 4 characters.'); return; }
+    pinHash = await hashPin(secret);
+  }
+  const id = uid();
+  const reg = getRegistry();
+  reg.profiles.push({ id, name, pinHash, authType: _authNewType });
+  reg.activeId = id;
+  saveRegistry(reg);
+  setSessionId(id);
+  bootApp();
+}
+
+function showCreateProfileForm() {
+  const box = document.getElementById('auth-box');
+  _authNewType = 'none';
+  box.innerHTML = `
+    <div class="auth-title">Add Profile</div>
+    <div class="form-group">
+      <label>Name</label>
+      <input type="text" id="auth-new-name" placeholder="e.g. Partner" maxlength="30" autofocus>
+    </div>
+    <div class="form-group">
+      <label>Protection (optional)</label>
+      <div class="auth-type-row" id="auth-type-row">
+        <button class="auth-type-btn active" onclick="setAuthType('none')">None</button>
+        <button class="auth-type-btn" onclick="setAuthType('pin')">PIN</button>
+        <button class="auth-type-btn" onclick="setAuthType('password')">Password</button>
+      </div>
+    </div>
+    <div id="auth-secret-row" style="display:none;" class="form-group">
+      <label id="auth-secret-label">PIN / Password</label>
+      <input type="password" id="auth-new-secret" placeholder="Choose a PIN or password" autocomplete="new-password">
+    </div>
+    <div class="auth-error" id="auth-error"></div>
+    <div class="flex-row" style="margin-top:4px;">
+      <button class="btn btn-primary" onclick="createAdditionalProfile()">Create</button>
+      <button class="auth-back" onclick="renderAuthScreen()">← Back</button>
+    </div>`;
+  setTimeout(() => document.getElementById('auth-new-name')?.focus(), 50);
+}
+
+async function createAdditionalProfile() {
+  const name = document.getElementById('auth-new-name')?.value.trim();
+  if (!name) { showAuthError('Please enter a name.'); return; }
+  let pinHash = null;
+  const secret = document.getElementById('auth-new-secret')?.value || '';
+  if (_authNewType !== 'none') {
+    if (secret.length < 4) { showAuthError('Must be at least 4 characters.'); return; }
+    pinHash = await hashPin(secret);
+  }
+  const id = uid();
+  const reg = getRegistry();
+  reg.profiles.push({ id, name, pinHash, authType: _authNewType });
+  saveRegistry(reg);
+  renderAuthScreen();
+}
+
+function authSelectProfile(id) {
+  const reg  = getRegistry();
+  const prof = reg.profiles.find(p => p.id === id);
+  if (!prof) return;
+  if (prof.authType === 'none') {
+    reg.activeId = id;
+    saveRegistry(reg);
+    setSessionId(id);
+    bootApp();
+    return;
+  }
+  // Show PIN/password entry
+  authTarget = id;
+  const box = document.getElementById('auth-box');
+  box.innerHTML = `
+    <div class="profile-avatar" style="background:${avatarColor(prof.name)};width:56px;height:56px;font-size:24px;margin:0 auto;">${avatarInitial(prof.name)}</div>
+    <div class="auth-title">Welcome back, ${escHtml(prof.name)}</div>
+    <div class="form-group">
+      <label>${prof.authType === 'pin' ? 'PIN' : 'Password'}</label>
+      <input type="password" id="auth-unlock-input" placeholder="••••" autocomplete="current-password" autofocus>
+    </div>
+    <div class="auth-error" id="auth-error"></div>
+    <button class="btn btn-primary" style="width:100%;" id="auth-unlock-btn" onclick="unlockProfile()">Unlock</button>
+    <button class="auth-back" onclick="renderAuthScreen()">← Back</button>`;
+  setTimeout(() => {
+    const inp = document.getElementById('auth-unlock-input');
+    inp?.focus();
+    inp?.addEventListener('keydown', e => { if (e.key === 'Enter') unlockProfile(); });
+  }, 50);
+}
+
+async function unlockProfile() {
+  const secret = document.getElementById('auth-unlock-input')?.value || '';
+  if (!secret) { showAuthError('Please enter your PIN or password.'); return; }
+  const reg  = getRegistry();
+  const prof = reg.profiles.find(p => p.id === authTarget);
+  if (!prof) return;
+  const hash = await hashPin(secret);
+  if (hash !== prof.pinHash) { showAuthError('Incorrect. Try again.'); return; }
+  reg.activeId = authTarget;
+  saveRegistry(reg);
+  setSessionId(authTarget);
+  authTarget = null;
+  periodOffset = 0;
+  bootApp();
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+// ─── PROFILE SWITCHER ─────────────────────────────────────────────────────────
+function renderProfileSwitcher() {
+  const prof = getActiveProfile();
+  if (!prof) return;
+  document.getElementById('ps-avatar').textContent = avatarInitial(prof.name);
+  document.getElementById('ps-avatar').style.background = avatarColor(prof.name);
+  document.getElementById('ps-name').textContent = prof.name;
+
+  const reg = getRegistry();
+  const others = reg.profiles.filter(p => p.id !== prof.id);
+  const dd = document.getElementById('profile-dropdown');
+  dd.innerHTML = `
+    <div class="pd-section-label">Switch to</div>
+    ${others.length === 0 ? '<div style="padding:8px 14px;font-size:12px;color:var(--text-muted);">No other profiles yet</div>' :
+      others.map(p => `
+        <button class="pd-item" onclick="switchToProfile('${p.id}')">
+          <span class="ps-avatar" style="background:${avatarColor(p.name)};width:26px;height:26px;font-size:12px;">${avatarInitial(p.name)}</span>
+          ${escHtml(p.name)}${p.authType !== 'none' ? ' 🔒' : ''}
+        </button>`).join('')}
+    <div class="pd-divider"></div>
+    <button class="pd-item" onclick="openProfileModal()">✏️ Edit Profile</button>
+    <button class="pd-item" onclick="toggleProfileDropdown(); openAddProfileModal()">➕ Add Profile</button>
+    <div class="pd-divider"></div>
+    <button class="pd-item pd-danger" onclick="lockAndSwitch()">🔒 Lock & Switch</button>`;
+}
+
+function toggleProfileDropdown() {
+  document.getElementById('profile-dropdown').classList.toggle('hidden');
+}
+
+function switchToProfile(id) {
+  document.getElementById('profile-dropdown').classList.add('hidden');
+  const reg  = getRegistry();
+  const prof = reg.profiles.find(p => p.id === id);
+  if (!prof) return;
+
+  if (prof.authType !== 'none') {
+    // Needs authentication — show login screen targeting this profile
+    clearSession();
+    reg.activeId = id;
+    saveRegistry(reg);
+    periodOffset = 0;
+    renderAuthScreen();
+    authSelectProfile(id);
+  } else {
+    // No auth needed — switch directly
+    reg.activeId = id;
+    saveRegistry(reg);
+    setSessionId(id);
+    periodOffset = 0;
+    bootApp();
+  }
+}
+
+function lockAndSwitch() {
+  toggleProfileDropdown();
+  clearSession();
+  renderAuthScreen();
+}
+
+// ─── PROFILE SETTINGS MODAL ───────────────────────────────────────────────────
+let _pmAuthType = 'none';
+
+function openProfileModal() {
+  toggleProfileDropdown();
+  const prof = getActiveProfile();
+  if (!prof) return;
+  _pmAuthType = prof.authType || 'none';
+  document.getElementById('pm-name').value = prof.name;
+  setPMAuth(_pmAuthType);
+  document.getElementById('pm-secret').value = '';
+  document.getElementById('pm-secret-confirm').value = '';
+  document.getElementById('pm-error').style.display = 'none';
+  const reg = getRegistry();
+  document.getElementById('pm-delete-btn').style.display = reg.profiles.length > 1 ? '' : 'none';
+  document.getElementById('profile-modal-title').textContent = `Edit Profile — ${prof.name}`;
+  document.getElementById('profile-modal').classList.add('open');
+}
+
+function openAddProfileModal() {
+  _pmAuthType = 'none';
+  document.getElementById('pm-name').value = '';
+  setPMAuth('none');
+  document.getElementById('pm-secret').value = '';
+  document.getElementById('pm-secret-confirm').value = '';
+  document.getElementById('pm-error').style.display = 'none';
+  document.getElementById('pm-delete-btn').style.display = 'none';
+  document.getElementById('profile-modal-title').textContent = 'Add Profile';
+  // Swap save button to create mode
+  document.getElementById('profile-modal').dataset.mode = 'create';
+  document.getElementById('profile-modal').classList.add('open');
+  setTimeout(() => document.getElementById('pm-name').focus(), 50);
+}
+
+function closeProfileModal() {
+  document.getElementById('profile-modal').classList.remove('open');
+  document.getElementById('profile-modal').dataset.mode = '';
+}
+
+function setPMAuth(type) {
+  _pmAuthType = type;
+  ['none','pin','password'].forEach(t => {
+    document.getElementById('pm-auth-' + (t === 'password' ? 'pwd' : t))
+      ?.classList.toggle('active', t === type);
+  });
+  document.getElementById('pm-secret-row').style.display   = type === 'none' ? 'none' : '';
+  document.getElementById('pm-confirm-row').style.display  = type === 'none' ? 'none' : '';
+  document.getElementById('pm-secret-label').textContent   = type === 'pin' ? 'New PIN (4–8 digits)' : 'New Password';
+}
+
+async function saveProfileModal() {
+  const name   = document.getElementById('pm-name').value.trim();
+  const secret = document.getElementById('pm-secret').value;
+  const conf   = document.getElementById('pm-secret-confirm').value;
+  const errEl  = document.getElementById('pm-error');
+  errEl.style.display = 'none';
+
+  if (!name) { errEl.textContent = 'Name cannot be empty.'; errEl.style.display = 'block'; return; }
+
+  const isCreate = document.getElementById('profile-modal').dataset.mode === 'create';
+  const reg = getRegistry();
+
+  if (isCreate) {
+    let pinHash = null;
+    if (_pmAuthType !== 'none') {
+      if (!secret)             { errEl.textContent = 'Please enter a PIN or password.'; errEl.style.display = 'block'; return; }
+      if (secret.length < 4)  { errEl.textContent = 'Must be at least 4 characters.';  errEl.style.display = 'block'; return; }
+      if (secret !== conf)     { errEl.textContent = 'Entries do not match.';            errEl.style.display = 'block'; return; }
+      pinHash = await hashPin(secret);
+    }
+    const id = uid();
+    reg.profiles.push({ id, name, pinHash, authType: _pmAuthType });
+    saveRegistry(reg);
+    document.getElementById('profile-modal').dataset.mode = '';
+    closeProfileModal();
+    renderProfileSwitcher();
+    return;
+  }
+
+  // Edit existing profile
+  const prof = reg.profiles.find(p => p.id === reg.activeId);
+  if (!prof) return;
+
+  prof.name     = name;
+  prof.authType = _pmAuthType;
+
+  if (_pmAuthType !== 'none') {
+    if (secret) {
+      if (secret.length < 4)  { errEl.textContent = 'Must be at least 4 characters.'; errEl.style.display = 'block'; return; }
+      if (secret !== conf)     { errEl.textContent = 'Entries do not match.';          errEl.style.display = 'block'; return; }
+      prof.pinHash = await hashPin(secret);
+    }
+    // blank = keep existing pinHash
+  } else {
+    prof.pinHash = null;
+  }
+
+  saveRegistry(reg);
+  document.getElementById('profile-modal').dataset.mode = '';
+  closeProfileModal();
+  renderProfileSwitcher();
+}
+
+async function deleteCurrentProfile() {
+  const reg  = getRegistry();
+  if (reg.profiles.length <= 1) { alert('Cannot delete the only profile.'); return; }
+  const prof = reg.profiles.find(p => p.id === reg.activeId);
+  if (!confirm(`Delete profile "${prof?.name}"? All its data will be removed.`)) return;
+  localStorage.removeItem(USER_KEY_PFX + reg.activeId);
+  reg.profiles = reg.profiles.filter(p => p.id !== reg.activeId);
+  reg.activeId = null;
+  saveRegistry(reg);
+  closeProfileModal();
+  clearSession();
+  renderAuthScreen();
+}
+
+// ─── CATEGORIES ───────────────────────────────────────────────────────────────
+const CATEGORIES = {
+  income: ['Salary','Freelance','Business','Investment','Gift','Bonus','Other Income'],
+  expense: ['Housing','Food','Transport','Utilities','Entertainment','Health','Clothing','Education','Subscriptions','Insurance','Personal Care','Savings Deposit','Other']
+};
+
+const CAT_COLORS = {
+  'Housing':'#3b82f6','Food':'#22c55e','Transport':'#f59e0b','Utilities':'#8b5cf6',
+  'Entertainment':'#ec4899','Health':'#ef4444','Clothing':'#14b8a6','Education':'#06b6d4',
+  'Subscriptions':'#f97316','Insurance':'#6366f1','Personal Care':'#84cc16',
+  'Savings Deposit':'#0ea5e9','Other':'#64748b','Salary':'#22c55e','Freelance':'#4ade80',
+  'Business':'#86efac','Investment':'#bef264','Gift':'#fde68a','Bonus':'#fcd34d',
+  'Other Income':'#a3e635'
+};
+
+function getData() {
+  const d = loadData();
+  if (!d.transactions) d.transactions = [];
+  if (!d.recurring) d.recurring = [];
+  if (!d.goals) d.goals = { monthlySavingsTarget: 0, totalSavingsTarget: 0 };
+  if (!d.goals.salaryOverrides) d.goals.salaryOverrides = {};
+  if (d.bankBalance === undefined) d.bankBalance = null;
+  if (d.bankBalanceDate === undefined) d.bankBalanceDate = null;
+  if (d.weeklyBudget === undefined) d.weeklyBudget = null;
+  if (!d.payslips) d.payslips = [];
+  if (d.payslipPin === undefined) d.payslipPin = null;
+
+  // One-time fix: recurring items with a dayOfMonth whose startDate was set to a
+  // future month (bug in earlier version) — rewind startDate to the correct day
+  // in the month they were actually created, so they appear in the current month.
+  let dirty = false;
+  const now = new Date();
+  d.recurring.forEach(r => {
+    if (r.dayOfMonth && r.frequency === 'monthly') {
+      const sd = new Date(r.startDate + 'T00:00:00');
+      const correct = new Date(now.getFullYear(), now.getMonth(), r.dayOfMonth);
+      // If startDate is in a future month, rewind it to this month
+      if (sd.getFullYear() > now.getFullYear() ||
+         (sd.getFullYear() === now.getFullYear() && sd.getMonth() > now.getMonth())) {
+        r.startDate = toLocalDateStr(correct);
+        dirty = true;
+      }
+    }
+  });
+  if (dirty) saveData(d);
+
+  return d;
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function fmt(n) { return '€' + Math.abs(n).toLocaleString('de-DE', {minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtSigned(n) { return (n < 0 ? '-' : '+') + fmt(n); }
+
+// ─── PERIOD STATE ─────────────────────────────────────────────────────────────
+let period = 'month';
+let periodOffset = 0;
+let sortField = 'date';
+let sortDir = 'desc';
+
+function getPeriodRange() {
+  const now = new Date();
+  let start, end, label, days;
+
+  if (period === 'day') {
+    const d = new Date(now);
+    d.setDate(d.getDate() + periodOffset);
+    start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
+    label = start.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric'});
+    days = 1;
+  } else if (period === 'week') {
+    const d = new Date(now);
+    const dow = d.getDay();
+    d.setDate(d.getDate() - dow + periodOffset * 7);
+    start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    end = new Date(start); end.setDate(end.getDate() + 6); end.setHours(23,59,59);
+    label = start.toLocaleDateString('en-US',{month:'short',day:'numeric'}) + ' – ' + end.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+    days = 7;
+  } else if (period === 'month') {
+    const y = now.getFullYear(), m = now.getMonth() + periodOffset;
+    const d2 = new Date(y, m, 1);
+    start = new Date(d2.getFullYear(), d2.getMonth(), 1);
+    end = new Date(d2.getFullYear(), d2.getMonth() + 1, 0, 23, 59, 59);
+    label = start.toLocaleDateString('en-US', {month:'long', year:'numeric'});
+    days = end.getDate();
+  } else { // year
+    const y = now.getFullYear() + periodOffset;
+    start = new Date(y, 0, 1);
+    end = new Date(y, 11, 31, 23, 59, 59);
+    label = String(y);
+    days = (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 366 : 365;
+  }
+  return { start, end, label, days };
+}
+
+function inRange(dateStr) {
+  const { start, end } = getPeriodRange();
+  const d = new Date(dateStr + 'T00:00:00');
+  return d >= start && d <= end;
+}
+
+// ─── RECURRING HELPER ─────────────────────────────────────────────────────────
+// Returns the actual pay date for a given year/month under the "21st or prior Friday" rule.
+// Uses local-date arithmetic throughout to avoid UTC midnight shift in toISOString().
+function getSalary21stDate(year, month) {
+  const d = new Date(year, month, 21);
+  const dow = d.getDay(); // 0=Sun, 6=Sat
+  if (dow === 6) d.setDate(20); // Saturday 21st → Friday 20th
+  else if (dow === 0) d.setDate(19); // Sunday 21st → Friday 19th
+  return d;
+}
+
+// Format a local Date as YYYY-MM-DD without UTC conversion
+function toLocalDateStr(d) {
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
+function getRecurringTransactions() {
+  const data = getData();
+  const { start, end } = getPeriodRange();
+  const txs = [];
+
+  data.recurring.filter(r => r.enabled).forEach(r => {
+    const rStart = new Date(r.startDate + 'T00:00:00');
+
+    if (r.frequency === 'monthly-21st') {
+      // Iterate month by month from rStart through end
+      let y = rStart.getFullYear(), m = rStart.getMonth();
+      const endY = end.getFullYear(), endM = end.getMonth();
+      while (y < endY || (y === endY && m <= endM)) {
+        const payDate = getSalary21stDate(y, m);
+        if (payDate >= rStart && payDate >= start && payDate <= end) {
+          const ds = toLocalDateStr(payDate);
+          const ym = y + '-' + String(m + 1).padStart(2, '0');
+          const overrideAmt = data.goals.salaryOverrides[ym];
+          txs.push({
+            id: r.id + '_' + ds,
+            type: r.type,
+            category: r.category,
+            desc: r.name + ' (recurring)',
+            amount: overrideAmt !== undefined ? overrideAmt : r.amount,
+            date: ds,
+            isRecurring: true
+          });
+        }
+        m++;
+        if (m > 11) { m = 0; y++; }
+      }
+      return;
+    }
+
+    let cursor = new Date(rStart);
+
+    // step to first occurrence >= period start
+    while (cursor < start) {
+      if (r.frequency === 'daily') cursor.setDate(cursor.getDate() + 1);
+      else if (r.frequency === 'weekly') cursor.setDate(cursor.getDate() + 7);
+      else if (r.frequency === 'monthly') cursor.setMonth(cursor.getMonth() + 1);
+      else cursor.setFullYear(cursor.getFullYear() + 1);
+    }
+
+    while (cursor <= end) {
+      const ds = cursor.toISOString().slice(0,10);
+      txs.push({
+        id: r.id + '_' + ds,
+        type: r.type,
+        category: r.category,
+        desc: r.name + ' (recurring)',
+        amount: r.amount,
+        date: ds,
+        isRecurring: true
+      });
+      if (r.frequency === 'daily') cursor.setDate(cursor.getDate() + 1);
+      else if (r.frequency === 'weekly') cursor.setDate(cursor.getDate() + 7);
+      else if (r.frequency === 'monthly') cursor.setMonth(cursor.getMonth() + 1);
+      else cursor.setFullYear(cursor.getFullYear() + 1);
+    }
+  });
+  return txs;
+}
+
+function getAllTxForPeriod() {
+  const data = getData();
+  const recTxs = getRecurringTransactions();
+  // Build a set of "date|type|category" keys that recurring already covers,
+  // so a one-off transaction imported before a recurring was set up doesn't double-count.
+  const recKeys = new Set(recTxs.map(t => `${t.date}|${t.type}|${t.category}`));
+  const manual = data.transactions.filter(t => inRange(t.date) && !recKeys.has(`${t.date}|${t.type}|${t.category}`));
+  return [...manual, ...recTxs];
+}
+
+// ─── SUMMARY CALC ─────────────────────────────────────────────────────────────
+function calcSummary(txs) {
+  let income = 0, expenses = 0;
+  txs.forEach(t => {
+    if (t.type === 'income') income += t.amount;
+    else expenses += t.amount;
+  });
+  const savings = income - expenses;
+  return { income, expenses, savings };
+}
+
+// ─── RENDER HEADER & STATS ────────────────────────────────────────────────────
+function renderHeader() {
+  const { label, days } = getPeriodRange();
+  document.getElementById('period-label').textContent = label;
+
+  const data = getData();
+  const txs = getAllTxForPeriod();
+  const { income, expenses, savings } = calcSummary(txs);
+  const savingsPct = income > 0 ? (savings / income * 100).toFixed(1) : 0;
+  const monthlyGoal = data.goals.monthlySavingsTarget || 0;
+
+  const dailyIncome = income / days;
+  const dailyExpenses = expenses / days;
+  const dailySavings = savings / days;
+
+  // Spending allowance = income - expenses - goal allocated = remaining spendable
+  const goalPerDay = monthlyGoal / (period === 'month' ? days : period === 'year' ? days : period === 'week' ? 7 : 1);
+  const dailyAllowance = Math.max(0, (income - expenses - monthlyGoal) / days + dailyExpenses / days);
+  const netDailyAllowance = Math.max(0, (income - monthlyGoal) / days - dailyExpenses);
+
+  document.getElementById('hdr-income').textContent = fmt(income);
+  document.getElementById('hdr-income-sub').textContent = fmt(dailyIncome) + '/day';
+  document.getElementById('hdr-expenses').textContent = fmt(expenses);
+  document.getElementById('hdr-expenses-sub').textContent = fmt(dailyExpenses) + '/day';
+
+  const savEl = document.getElementById('hdr-savings');
+  savEl.textContent = (savings < 0 ? '-' : '') + fmt(savings);
+  savEl.className = 'stat-value ' + (savings >= 0 ? 'green' : 'red');
+  document.getElementById('hdr-savings-sub').textContent = savingsPct + '% of income';
+
+  document.getElementById('hdr-daily').textContent = fmt(netDailyAllowance);
+  document.getElementById('hdr-daily-sub').textContent = 'after expenses' + (monthlyGoal > 0 ? ' & goal' : '');
+
+  const savePerDay = monthlyGoal > 0 ? goalPerDay : dailySavings;
+  document.getElementById('hdr-save-day').textContent = fmt(Math.max(0, savePerDay));
+  document.getElementById('hdr-save-sub').textContent = monthlyGoal > 0 ? 'toward goal' : 'actual';
+}
+
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+function renderDashboard() {
+  const data = getData();
+  const { days } = getPeriodRange();
+  const txs = getAllTxForPeriod();
+  const { income, expenses, savings } = calcSummary(txs);
+  const savingsPct = income > 0 ? (savings / income * 100).toFixed(1) : 0;
+
+  document.getElementById('d-income').textContent = fmt(income);
+  document.getElementById('d-income-cap').textContent = fmt(income / days) + '/day';
+  document.getElementById('d-expenses').textContent = fmt(expenses);
+  document.getElementById('d-expenses-cap').textContent = fmt(expenses / days) + '/day';
+
+  const dSav = document.getElementById('d-savings');
+  dSav.textContent = (savings < 0 ? '-' : '') + fmt(savings);
+  dSav.className = 'big-val ' + (savings >= 0 ? 'green' : 'red');
+  document.getElementById('d-savings-cap').textContent = savingsPct + '% of income';
+
+  const monthlyGoal = data.goals.monthlySavingsTarget || 0;
+  const goalPerDay = monthlyGoal > 0 ? monthlyGoal / (period === 'month' ? days : period === 'year' ? days : 7) : 0;
+  const netDailyAllowance = Math.max(0, (income - monthlyGoal) / days - (expenses / days));
+
+  document.getElementById('d-daily').textContent = fmt(netDailyAllowance);
+
+  // Rates grid
+  const rg = document.getElementById('rates-grid');
+  const rates = [
+    { label: 'Spend / Day', val: expenses / days, color: 'red' },
+    { label: 'Spend / Week', val: expenses / days * 7, color: 'red' },
+    { label: 'Spend / Month', val: expenses / days * 30.44, color: 'red' },
+    { label: 'Spend / Year', val: expenses / days * 365, color: 'red' },
+    { label: 'Save / Day', val: savings / days, color: savings >= 0 ? 'green' : 'red' },
+    { label: 'Save / Week', val: savings / days * 7, color: savings >= 0 ? 'green' : 'red' },
+    { label: 'Save / Month', val: savings / days * 30.44, color: savings >= 0 ? 'green' : 'red' },
+    { label: 'Save / Year', val: savings / days * 365, color: savings >= 0 ? 'green' : 'red' },
+  ];
+  rg.innerHTML = rates.map(r => `
+    <div class="rate-card">
+      <div class="rate-label">${r.label}</div>
+      <div class="rate-val ${r.color}">${r.val < 0 ? '-' : ''}${fmt(r.val)}</div>
+    </div>
+  `).join('');
+
+  renderBarChart(data);
+  renderPieChart(txs);
+}
+
+function renderBarChart(data) {
+  const canvas = document.getElementById('bar-chart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 400;
+  const H = 200;
+  canvas.width = W; canvas.height = H;
+  ctx.clearRect(0, 0, W, H);
+
+  // Last 6 months
+  const now = new Date();
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ year: d.getFullYear(), month: d.getMonth(), label: d.toLocaleDateString('en-US',{month:'short'}) });
+  }
+
+  const allTx = [...data.transactions, ...getRecurringTransactions()];
+  const bars = months.map(m => {
+    const txs = allTx.filter(t => {
+      const td = new Date(t.date + 'T00:00:00');
+      return td.getFullYear() === m.year && td.getMonth() === m.month;
+    });
+    const { income, expenses } = calcSummary(txs);
+    return { label: m.label, income, expenses };
+  });
+
+  const maxVal = Math.max(...bars.flatMap(b => [b.income, b.expenses]), 1);
+  const padL = 48, padR = 16, padT = 20, padB = 40;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+  const groupW = chartW / bars.length;
+  const barW = Math.min(groupW * 0.3, 28);
+
+  // Grid lines
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + chartH - (i / 4) * chartH;
+    ctx.strokeStyle = '#2e3250';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + chartW, y); ctx.stroke();
+    ctx.fillStyle = '#8892a4';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(fmt(maxVal * i / 4).replace('.00',''), padL - 4, y + 3);
+  }
+
+  bars.forEach((b, i) => {
+    const cx = padL + groupW * i + groupW / 2;
+    const ih = (b.income / maxVal) * chartH;
+    const eh = (b.expenses / maxVal) * chartH;
+
+    // income bar
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.roundRect(cx - barW - 2, padT + chartH - ih, barW, ih, [3, 3, 0, 0]);
+    ctx.fill();
+
+    // expense bar
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.roundRect(cx + 2, padT + chartH - eh, barW, eh, [3, 3, 0, 0]);
+    ctx.fill();
+
+    // label
+    ctx.fillStyle = '#8892a4';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(b.label, cx, H - padB + 16);
+  });
+
+  // Legend
+  const legendY = H - 6;
+  ctx.fillStyle = '#22c55e'; ctx.fillRect(padL, legendY, 12, 8);
+  ctx.fillStyle = '#8892a4'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('Income', padL + 16, legendY + 8);
+  ctx.fillStyle = '#ef4444'; ctx.fillRect(padL + 70, legendY, 12, 8);
+  ctx.fillStyle = '#8892a4';
+  ctx.fillText('Expenses', padL + 86, legendY + 8);
+}
+
+function renderPieChart(txs) {
+  const canvas = document.getElementById('pie-chart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 300;
+  const H = 200;
+  canvas.width = W; canvas.height = H;
+  ctx.clearRect(0, 0, W, H);
+
+  const expenses = txs.filter(t => t.type === 'expense');
+  const catMap = {};
+  expenses.forEach(t => { catMap[t.category] = (catMap[t.category] || 0) + t.amount; });
+  const entries = Object.entries(catMap).sort((a,b) => b[1]-a[1]);
+  const total = entries.reduce((s,[,v]) => s+v, 0);
+
+  if (total === 0) {
+    ctx.fillStyle = '#8892a4';
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('No expenses in this period', W/2, H/2);
+    document.getElementById('pie-legend').innerHTML = '';
+    return;
+  }
+
+  const cx = H / 2, cy = H / 2, r = H / 2 - 10, inner = r * 0.55;
+  let angle = -Math.PI / 2;
+
+  entries.forEach(([cat, val]) => {
+    const slice = (val / total) * 2 * Math.PI;
+    const color = CAT_COLORS[cat] || '#64748b';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, angle, angle + slice);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#0f1117';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    angle += slice;
+  });
+
+  // donut hole
+  ctx.beginPath();
+  ctx.arc(cx, cy, inner, 0, 2 * Math.PI);
+  ctx.fillStyle = '#1a1d2e';
+  ctx.fill();
+
+  // center text
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(fmt(total), cx, cy + 5);
+
+  // legend
+  const legend = document.getElementById('pie-legend');
+  legend.innerHTML = entries.slice(0, 8).map(([cat, val]) => `
+    <div class="breakdown-row">
+      <div class="breakdown-dot" style="background:${CAT_COLORS[cat]||'#64748b'}"></div>
+      <div class="breakdown-cat">${cat}</div>
+      <div class="breakdown-amt ${val > 0 ? 'red' : ''}">${fmt(val)}</div>
+      <div class="breakdown-pct">${(val/total*100).toFixed(0)}%</div>
+    </div>
+  `).join('');
+}
+
+// ─── TRANSACTIONS ─────────────────────────────────────────────────────────────
+function populateCategoryDropdowns() {
+  const selectors = [
+    { el: 'tx-cat', typeEl: 'tx-type' },
+    { el: 'edit-cat', typeEl: 'edit-type' },
+    { el: 'rec-cat', typeEl: 'rec-type' },
+  ];
+  selectors.forEach(({ el, typeEl }) => {
+    const sel = document.getElementById(el);
+    const type = document.getElementById(typeEl)?.value || 'expense';
+    if (!sel) return;
+    sel.innerHTML = CATEGORIES[type].map(c => `<option value="${c}">${c}</option>`).join('');
+  });
+
+  // filter cat dropdown
+  const fcat = document.getElementById('tx-filter-cat');
+  if (fcat) {
+    const all = [...CATEGORIES.income, ...CATEGORIES.expense];
+    fcat.innerHTML = '<option value="">All categories</option>' + [...new Set(all)].map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+  // initialise quick-add category list
+  if (document.getElementById('qa-cat')) setQASubcat(qaSubcat);
+}
+
+function renderTransactions() {
+  const data = getData();
+  // Use getAllTxForPeriod so recurring bills/subs/savings appear in the list.
+  // Recurring entries are read-only — no edit/delete buttons shown for them.
+  let txs = getAllTxForPeriod();
+
+  const search = document.getElementById('tx-search')?.value.toLowerCase() || '';
+  const filterType = document.getElementById('tx-filter-type')?.value || '';
+  const filterCat = document.getElementById('tx-filter-cat')?.value || '';
+
+  if (search) txs = txs.filter(t => t.desc.toLowerCase().includes(search) || t.category.toLowerCase().includes(search));
+  if (filterType) txs = txs.filter(t => t.type === filterType);
+  if (filterCat) txs = txs.filter(t => t.category === filterCat);
+
+  // sort
+  txs.sort((a, b) => {
+    let av = a[sortField], bv = b[sortField];
+    if (sortField === 'amount') { av = +av; bv = +bv; }
+    if (av < bv) return sortDir === 'asc' ? -1 : 1;
+    if (av > bv) return sortDir === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  const tbody = document.getElementById('tx-tbody');
+  const empty = document.getElementById('tx-empty');
+  const totalRow = document.getElementById('tx-total-row');
+
+  if (txs.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    totalRow.style.display = 'none';
+  } else {
+    empty.style.display = 'none';
+    totalRow.style.display = 'flex';
+    tbody.innerHTML = txs.map(t => `
+      <tr>
+        <td>${t.date}</td>
+        <td><span class="badge badge-${t.type}">${t.type}</span>${t.isRecurring ? ' <span style="font-size:10px;color:var(--text-muted);">🔄</span>' : ''}</td>
+        <td>${t.category}</td>
+        <td>${escHtml(t.desc)}</td>
+        <td class="text-right ${t.type === 'income' ? 'green' : 'red'} fw-bold">${t.type === 'expense' ? '-' : '+'}${fmt(t.amount)}</td>
+        <td>
+          ${t.isRecurring ? '<span style="font-size:11px;color:var(--text-muted);">recurring</span>' : `
+          <button class="btn btn-ghost btn-sm" onclick="openEditModal('${t.id}')">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteTx('${t.id}')">🗑</button>`}
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  const { income, expenses } = calcSummary(txs);
+  document.getElementById('tx-count').textContent = txs.length;
+  document.getElementById('tx-total-income').textContent = 'Income: ' + fmt(income);
+  document.getElementById('tx-total-expense').textContent = 'Expenses: ' + fmt(expenses);
+}
+
+function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function addTransaction() {
+  const type = document.getElementById('tx-type').value;
+  const cat = document.getElementById('tx-cat').value;
+  const desc = document.getElementById('tx-desc').value.trim();
+  const amount = parseFloat(document.getElementById('tx-amount').value);
+  const date = document.getElementById('tx-date').value;
+
+  if (!desc || isNaN(amount) || amount <= 0 || !date) { alert('Please fill in all fields with a valid amount.'); return; }
+
+  const data = getData();
+  data.transactions.push({ id: uid(), type, category: cat, desc, amount, date });
+  saveData(data);
+
+  document.getElementById('tx-desc').value = '';
+  document.getElementById('tx-amount').value = '';
+  renderAll();
+}
+
+function deleteTx(id) {
+  if (!confirm('Delete this transaction?')) return;
+  const data = getData();
+  data.transactions = data.transactions.filter(t => t.id !== id);
+  saveData(data);
+  renderAll();
+}
+
+let editingId = null;
+function openEditModal(id) {
+  const data = getData();
+  const tx = data.transactions.find(t => t.id === id);
+  if (!tx) return;
+  editingId = id;
+  document.getElementById('edit-type').value = tx.type;
+  populateCategoryDropdowns();
+  document.getElementById('edit-cat').value = tx.category;
+  document.getElementById('edit-desc').value = tx.desc;
+  document.getElementById('edit-amount').value = tx.amount;
+  document.getElementById('edit-date').value = tx.date;
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+function saveEdit() {
+  const data = getData();
+  const tx = data.transactions.find(t => t.id === editingId);
+  if (!tx) return;
+  tx.type = document.getElementById('edit-type').value;
+  tx.category = document.getElementById('edit-cat').value;
+  tx.desc = document.getElementById('edit-desc').value.trim();
+  tx.amount = parseFloat(document.getElementById('edit-amount').value);
+  tx.date = document.getElementById('edit-date').value;
+  saveData(data);
+  closeModal();
+  renderAll();
+}
+
+function closeModal() {
+  document.getElementById('edit-modal').classList.remove('open');
+  editingId = null;
+}
+
+// ─── RECURRING ────────────────────────────────────────────────────────────────
+function renderRecurring() {
+  const data = getData();
+  const list = document.getElementById('rec-list');
+  if (data.recurring.length === 0) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">🔄</div>No recurring items yet</div>';
+    return;
+  }
+
+  const subcatBadge = sc =>
+    sc === 'bill'         ? ' <span class="badge badge-bill">🧾 Bill</span>' :
+    sc === 'subscription' ? ' <span class="badge badge-sub">🔁 Sub</span>' :
+    sc === 'savings'      ? ' <span class="badge badge-savings">🏦 Savings</span>' : '';
+
+  const freqLabel = r => {
+    if (r.frequency === 'monthly-21st') return 'monthly (21st, Fri if weekend)';
+    if (r.frequency === 'monthly' && r.dayOfMonth) return `monthly (day ${r.dayOfMonth})`;
+    return r.frequency;
+  };
+
+  list.innerHTML = data.recurring.map(r => `
+    <div class="recurring-item">
+      <div class="recurring-info">
+        <div class="recurring-name">${escHtml(r.name)}</div>
+        <div class="recurring-meta">
+          <span class="badge badge-${r.type}">${r.type}</span>${subcatBadge(r.subcategory)}
+          · ${r.category} · ${fmt(r.amount)} · ${freqLabel(r)} · from ${r.startDate}
+        </div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="toggleRecurring('${r.id}', this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+      <button class="btn btn-danger btn-sm" onclick="deleteRecurring('${r.id}')">🗑</button>
+    </div>
+  `).join('');
+}
+
+// ─── QUICK-ADD ────────────────────────────────────────────────────────────────
+let qaSubcat = 'bill';
+
+function setQASubcat(val) {
+  qaSubcat = val;
+  document.getElementById('qa-bill-btn').classList.toggle('active', val === 'bill');
+  document.getElementById('qa-sub-btn').classList.toggle('active', val === 'subscription');
+  document.getElementById('qa-sav-btn').classList.toggle('active', val === 'savings');
+  const qaCat = document.getElementById('qa-cat');
+  if (!qaCat) return;
+  if (val === 'bill') {
+    qaCat.innerHTML = ['Housing','Utilities','Insurance','Other'].map(c => `<option value="${c}">${c}</option>`).join('');
+  } else if (val === 'subscription') {
+    qaCat.innerHTML = ['Subscriptions','Entertainment','Other'].map(c => `<option value="${c}">${c}</option>`).join('');
+  } else {
+    qaCat.innerHTML = ['Savings Deposit','Other'].map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+}
+
+function addQuickRecurring() {
+  const name   = document.getElementById('qa-name').value.trim();
+  const cat    = document.getElementById('qa-cat').value;
+  const amount = parseFloat(document.getElementById('qa-amount').value);
+  const dom    = parseInt(document.getElementById('qa-dom').value, 10);
+
+  if (!name || isNaN(amount) || amount <= 0 || isNaN(dom) || dom < 1 || dom > 31) {
+    alert('Please fill in all fields with valid values.');
+    return;
+  }
+
+  const today = new Date();
+  // Always start from this month — the generator handles stepping forward from startDate.
+  // Using next month would cause the bill to be missing for the current month.
+  const startDate = toLocalDateStr(new Date(today.getFullYear(), today.getMonth(), dom));
+
+  const data = getData();
+  data.recurring.push({ id: uid(), name, type: 'expense', category: cat, amount, frequency: 'monthly', startDate, enabled: true, dayOfMonth: dom, subcategory: qaSubcat });
+  saveData(data);
+  document.getElementById('qa-name').value   = '';
+  document.getElementById('qa-amount').value = '';
+  document.getElementById('qa-dom').value    = '';
+  renderAll();
+}
+
+// ─── RECURRING FORM STATE ─────────────────────────────────────────────────────
+let recSubcat = null;
+
+function setRecSubcat(val) {
+  recSubcat = val;
+  document.getElementById('rec-subcat-none-btn').classList.toggle('active', val === null);
+  document.getElementById('rec-subcat-bill-btn').classList.toggle('active', val === 'bill');
+  document.getElementById('rec-subcat-sub-btn').classList.toggle('active', val === 'subscription');
+  document.getElementById('rec-subcat-sav-btn').classList.toggle('active', val === 'savings');
+}
+
+function updateRecFreqFields() {
+  const freq = document.getElementById('rec-freq').value;
+  const isMonthly = freq === 'monthly';
+  document.getElementById('rec-dom-group').style.display   = isMonthly ? '' : 'none';
+  document.getElementById('rec-start-group').style.display = isMonthly ? 'none' : '';
+}
+
+function addRecurring() {
+  const name   = document.getElementById('rec-name').value.trim();
+  const type   = document.getElementById('rec-type').value;
+  const cat    = document.getElementById('rec-cat').value;
+  const amount = parseFloat(document.getElementById('rec-amount').value);
+  const freq   = document.getElementById('rec-freq').value;
+
+  if (!name || isNaN(amount) || amount <= 0) { alert('Please fill in name and a valid amount.'); return; }
+
+  let startDate, dayOfMonth = null;
+  if (freq === 'monthly') {
+    const dom = parseInt(document.getElementById('rec-dom').value, 10);
+    if (isNaN(dom) || dom < 1 || dom > 31) { alert('Please enter a valid day of month (1–31).'); return; }
+    dayOfMonth = dom;
+    const today = new Date();
+    startDate = toLocalDateStr(new Date(today.getFullYear(), today.getMonth(), dom));
+  } else {
+    startDate = document.getElementById('rec-start').value;
+    if (!startDate) { alert('Please enter a start date.'); return; }
+  }
+
+  const data = getData();
+  data.recurring.push({ id: uid(), name, type, category: cat, amount, frequency: freq, startDate, enabled: true, dayOfMonth, subcategory: recSubcat });
+  saveData(data);
+  document.getElementById('rec-name').value   = '';
+  document.getElementById('rec-amount').value = '';
+  document.getElementById('rec-dom').value    = '';
+  setRecSubcat(null);
+  renderAll();
+}
+
+function toggleRecurring(id, enabled) {
+  const data = getData();
+  const r = data.recurring.find(r => r.id === id);
+  if (r) { r.enabled = enabled; saveData(data); renderAll(); }
+}
+
+function deleteRecurring(id) {
+  if (!confirm('Delete this recurring item?')) return;
+  const data = getData();
+  data.recurring = data.recurring.filter(r => r.id !== id);
+  saveData(data);
+  renderAll();
+}
+
+// ─── GOALS ────────────────────────────────────────────────────────────────────
+function renderGoals() {
+  const data = getData();
+  const goals = data.goals;
+  const txs = getAllTxForPeriod();
+  const { income, expenses, savings } = calcSummary(txs);
+
+  // Monthly goal
+  const mg = goals.monthlySavingsTarget || 0;
+  document.getElementById('goal-monthly').value = mg || '';
+  const mgDisplay = document.getElementById('monthly-goal-display');
+  if (mg > 0) {
+    mgDisplay.style.display = 'block';
+    const pct = Math.min(100, Math.max(0, savings / mg * 100));
+    document.getElementById('monthly-goal-label').textContent = fmt(savings) + ' / ' + fmt(mg);
+    document.getElementById('monthly-goal-pct').textContent = pct.toFixed(1) + '%';
+    document.getElementById('monthly-goal-bar').style.width = pct + '%';
+    document.getElementById('monthly-goal-bar').className = 'progress-bar ' + (pct >= 100 ? 'progress-green' : pct >= 50 ? 'progress-blue' : 'progress-yellow');
+    const diff = savings - mg;
+    document.getElementById('monthly-goal-meta').textContent = diff >= 0 ? `✅ Goal met! ${fmt(diff)} over target.` : `⚠️ ${fmt(Math.abs(diff))} short of goal this period.`;
+  } else {
+    mgDisplay.style.display = 'none';
+  }
+
+  // Total savings goal
+  const tg = goals.totalSavingsTarget || 0;
+  document.getElementById('goal-total').value = tg || '';
+  const tgDisplay = document.getElementById('total-goal-display');
+
+  // All-time savings
+  const allTx = [...data.transactions, ...getRecurringTransactions()];
+  const allSavings = allTx.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+
+  if (tg > 0) {
+    tgDisplay.style.display = 'block';
+    const pct = Math.min(100, Math.max(0, allSavings / tg * 100));
+    document.getElementById('total-goal-label').textContent = fmt(Math.max(0, allSavings)) + ' / ' + fmt(tg);
+    document.getElementById('total-goal-pct').textContent = pct.toFixed(1) + '%';
+    document.getElementById('total-goal-bar').style.width = pct + '%';
+    document.getElementById('total-goal-bar').className = 'progress-bar ' + (pct >= 100 ? 'progress-green' : pct >= 50 ? 'progress-blue' : 'progress-yellow');
+
+    const remaining = tg - Math.max(0, allSavings);
+    if (remaining > 0 && savings > 0) {
+      const monthsLeft = (remaining / savings).toFixed(1);
+      document.getElementById('total-goal-meta').textContent = `${fmt(remaining)} remaining · ~${monthsLeft} months at current savings rate`;
+    } else if (allSavings >= tg) {
+      document.getElementById('total-goal-meta').textContent = '🎉 Goal reached!';
+    } else {
+      document.getElementById('total-goal-meta').textContent = 'Set a monthly savings target to see projections.';
+    }
+  } else {
+    tgDisplay.style.display = 'none';
+  }
+
+  // Projections
+  const pg = document.getElementById('projections-grid');
+  const { days } = getPeriodRange();
+  const dailySavings = savings / days;
+  pg.innerHTML = [
+    { label: 'In 1 Month', val: dailySavings * 30.44 },
+    { label: 'In 3 Months', val: dailySavings * 91.25 },
+    { label: 'In 6 Months', val: dailySavings * 182.5 },
+    { label: 'In 1 Year', val: dailySavings * 365 },
+    { label: 'In 2 Years', val: dailySavings * 730 },
+    { label: 'In 5 Years', val: dailySavings * 1825 },
+  ].map(p => `
+    <div class="rate-card">
+      <div class="rate-label">${p.label}</div>
+      <div class="rate-val ${p.val >= 0 ? 'green' : 'red'}">${p.val < 0 ? '-' : ''}${fmt(p.val)}</div>
+    </div>
+  `).join('');
+}
+
+function saveGoal() {
+  const data = getData();
+  data.goals.monthlySavingsTarget = parseFloat(document.getElementById('goal-monthly').value) || 0;
+  saveData(data);
+  renderAll();
+}
+
+function saveTotalGoal() {
+  const data = getData();
+  data.goals.totalSavingsTarget = parseFloat(document.getElementById('goal-total').value) || 0;
+  saveData(data);
+  renderAll();
+}
+
+// ─── SAVINGS OVERRIDE MODAL ───────────────────────────────────────────────────
+let savingsModalRecId = null;
+let savingsModalYM = null;
+
+function openSavingsModal(recurringId) {
+  const data = getData();
+  const rec = data.recurring.find(r => r.id === recurringId);
+  if (!rec) return;
+
+  const today = new Date();
+  savingsModalYM = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
+  savingsModalRecId = recurringId;
+
+  const overrides = rec.monthOverrides || {};
+  const currentVal = overrides[savingsModalYM] !== undefined ? overrides[savingsModalYM] : rec.amount;
+
+  document.getElementById('savings-modal-title').textContent = `Edit: ${rec.name}`;
+  document.getElementById('savings-modal-desc').textContent  = `Adjust the amount going into this account for ${savingsModalYM}.`;
+  document.getElementById('savings-modal-default').textContent = `Default: ${fmt(rec.amount)} per month`;
+  document.getElementById('savings-modal-input').value = currentVal;
+  document.getElementById('savings-modal').classList.add('open');
+  setTimeout(() => document.getElementById('savings-modal-input').focus(), 50);
+}
+
+function closeSavingsModal() {
+  document.getElementById('savings-modal').classList.remove('open');
+  savingsModalRecId = null;
+  savingsModalYM = null;
+}
+
+function saveSavingsOverride() {
+  const val = parseFloat(document.getElementById('savings-modal-input').value);
+  if (isNaN(val) || val < 0) { alert('Please enter a valid amount.'); return; }
+  const data = getData();
+  const rec = data.recurring.find(r => r.id === savingsModalRecId);
+  if (!rec) return;
+  if (!rec.monthOverrides) rec.monthOverrides = {};
+  rec.monthOverrides[savingsModalYM] = val;
+  saveData(data);
+  closeSavingsModal();
+  renderAll();
+}
+
+function resetSavingsOverride() {
+  const data = getData();
+  const rec = data.recurring.find(r => r.id === savingsModalRecId);
+  if (!rec || !rec.monthOverrides) { closeSavingsModal(); return; }
+  delete rec.monthOverrides[savingsModalYM];
+  saveData(data);
+  closeSavingsModal();
+  renderAll();
+}
+
+function saveBankBalance() {
+  const val = parseFloat(document.getElementById('ov-bank-input').value);
+  if (isNaN(val)) { alert('Please enter a valid amount.'); return; }
+  const data = getData();
+  data.bankBalance = val;
+  data.bankBalanceDate = toLocalDateStr(new Date());
+  saveData(data);
+  renderOverview();
+}
+
+// ─── OVERVIEW ─────────────────────────────────────────────────────────────────
+function renderOverview() {
+  const data = getData();
+  const today = new Date();
+  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+  // ── Next payday ─────────────────────────────────────────────────────────────
+  const salaryRec = data.recurring.find(r => r.frequency === 'monthly-21st' && r.type === 'income' && r.enabled);
+  let nextPayDate = null, expectedSalary = null;
+
+  if (salaryRec) {
+    const rStart = new Date(salaryRec.startDate + 'T00:00:00');
+    for (let offset = 0; offset <= 2; offset++) {
+      const d = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+      const pd = getSalary21stDate(d.getFullYear(), d.getMonth());
+      if (pd >= todayMid && pd >= rStart) {
+        nextPayDate = pd;
+        const ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        const override = data.goals.salaryOverrides[ym];
+        expectedSalary = override !== undefined ? override : salaryRec.amount;
+        break;
+      }
+    }
+  }
+
+  const pdEl  = document.getElementById('ov-payday-date');
+  const pdSub = document.getElementById('ov-payday-days');
+  const npEl  = document.getElementById('ov-net-pay');
+  const npSub = document.getElementById('ov-net-pay-sub');
+
+  if (nextPayDate) {
+    const daysUntil = Math.round((nextPayDate - todayMid) / 86400000);
+    pdEl.textContent = nextPayDate.toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' });
+    pdSub.textContent = daysUntil === 0 ? '🎉 Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil} days away`;
+    npEl.textContent  = fmt(expectedSalary);
+    const ym = nextPayDate.getFullYear() + '-' + String(nextPayDate.getMonth() + 1).padStart(2, '0');
+    npSub.textContent = data.goals.salaryOverrides[ym] !== undefined ? 'confirmed from payslip' : 'estimated from recurring';
+  } else {
+    pdEl.textContent  = 'No salary set';
+    pdSub.textContent = 'Add a monthly-21st income recurring item';
+    npEl.textContent  = '—';
+    npSub.textContent = '';
+  }
+
+  // ── This month's bills & subscriptions ──────────────────────────────────────
+  // Temporarily set period to current month to reuse getRecurringTransactions()
+  const savedPeriod = period, savedOffset = periodOffset;
+  period = 'month'; periodOffset = 0;
+  const monthRecTx = getRecurringTransactions();
+  period = savedPeriod; periodOffset = savedOffset;
+
+  let billsTotal = 0, billsCount = 0, subsTotal = 0, subsCount = 0;
+  const thisYM = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
+
+  monthRecTx.filter(t => t.type === 'expense').forEach(t => {
+    const src = data.recurring.find(r => t.id.startsWith(r.id + '_'));
+    const sc = src ? (src.subcategory || null) : null;
+    if (sc === 'bill')             { billsTotal += t.amount; billsCount++; }
+    else if (sc === 'subscription') { subsTotal += t.amount; subsCount++; }
+  });
+
+  // Build savings accounts directly from recurring items — more reliable than
+  // reverse-matching generated transactions, and always shows all accounts.
+  const savingsAccounts = data.recurring
+    .filter(r => r.enabled && r.subcategory === 'savings')
+    .map(r => {
+      const overrides = r.monthOverrides || {};
+      const hasOverride = overrides[thisYM] !== undefined;
+      const amt = hasOverride ? overrides[thisYM] : r.amount;
+      return { id: r.id, name: r.name, amount: amt, defaultAmount: r.amount, hasOverride };
+    });
+
+  const savingsTotal = savingsAccounts.reduce((s, a) => s + a.amount, 0);
+
+  document.getElementById('ov-bills').textContent    = fmt(billsTotal);
+  document.getElementById('ov-bills-sub').textContent = `${billsCount} bill${billsCount !== 1 ? 's' : ''}`;
+  document.getElementById('ov-subs').textContent     = fmt(subsTotal);
+  document.getElementById('ov-subs-sub').textContent  = `${subsCount} subscription${subsCount !== 1 ? 's' : ''}`;
+
+  document.getElementById('ov-savings-total').textContent = fmt(savingsTotal);
+  document.getElementById('ov-savings-sub').textContent   = `${savingsAccounts.length} account${savingsAccounts.length !== 1 ? 's' : ''}`;
+  document.getElementById('ov-savings-accounts').innerHTML = savingsAccounts.map(a => `
+      <div class="ov-out-card">
+        <div class="ov-out-icon">💰</div>
+        <div style="flex:1;">
+          <div class="ov-out-label">${escHtml(a.name)}</div>
+          <div class="ov-out-value green">${fmt(a.amount)}${a.hasOverride ? ' <span style="font-size:10px;color:var(--yellow);font-weight:600;">edited</span>' : ''}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="openSavingsModal('${a.id}')" style="flex-shrink:0;">✏️</button>
+      </div>`).join('');
+
+  const spendable = (expectedSalary || 0) - billsTotal - subsTotal - savingsTotal;
+  const spEl  = document.getElementById('ov-spendable');
+  const spSub = document.getElementById('ov-spendable-sub');
+  spEl.textContent = fmt(spendable);
+  spEl.className   = 'ov-hero-value ' + (spendable >= 0 ? 'ov-spendable-pos' : 'ov-spendable-neg');
+  spSub.textContent = expectedSalary
+    ? `${fmt(expectedSalary)} − ${fmt(billsTotal)} bills − ${fmt(subsTotal)} subs − ${fmt(savingsTotal)} savings`
+    : 'income − bills − subs − savings';
+
+  // ── Bank balance ─────────────────────────────────────────────────────────────
+  const bankVal   = document.getElementById('ov-bank-value');
+  const bankSub   = document.getElementById('ov-bank-sub');
+  const bankInput = document.getElementById('ov-bank-input');
+  if (data.bankBalance !== null && data.bankBalanceDate) {
+    // Replay all transactions from the snapshot date up to today to get live balance
+    const snapDate = new Date(data.bankBalanceDate + 'T00:00:00');
+    const todayEnd = new Date(todayMid.getTime() + 86399999);
+
+    // Gather manual transactions in range
+    const manualInRange = data.transactions.filter(t => {
+      const d = new Date(t.date + 'T00:00:00');
+      return d > snapDate && d <= todayEnd;
+    });
+
+    // Gather recurring transactions from day after snapshot through today
+    // Temporarily widen the period to cover snapshot→today
+    const savedPeriod = period, savedOffset = periodOffset;
+    period = 'month'; periodOffset = 0;
+    // We need a custom range — call getRecurringTransactions with a manual date filter
+    const allRec = [];
+    data.recurring.filter(r => r.enabled).forEach(r => {
+      const rStart = new Date(r.startDate + 'T00:00:00');
+      if (r.frequency === 'monthly-21st') {
+        for (let off = -3; off <= 1; off++) {
+          const d = new Date(today.getFullYear(), today.getMonth() + off, 1);
+          const pd = getSalary21stDate(d.getFullYear(), d.getMonth());
+          if (pd > snapDate && pd <= todayEnd && pd >= rStart) {
+            const ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+            const amt = data.goals.salaryOverrides[ym] !== undefined ? data.goals.salaryOverrides[ym] : r.amount;
+            allRec.push({ date: toLocalDateStr(pd), type: r.type, category: r.category, amount: amt });
+          }
+        }
+        return;
+      }
+      let cursor = new Date(rStart);
+      let iter = 0;
+      while (cursor <= snapDate && iter++ < 3650) {
+        if (r.frequency === 'daily')        cursor.setDate(cursor.getDate() + 1);
+        else if (r.frequency === 'weekly')  cursor.setDate(cursor.getDate() + 7);
+        else if (r.frequency === 'monthly') cursor.setMonth(cursor.getMonth() + 1);
+        else { cursor.setFullYear(cursor.getFullYear() + 1); break; }
+      }
+      while (cursor <= todayEnd) {
+        if (cursor > snapDate) {
+          let amt = r.amount;
+          if (r.subcategory === 'savings') {
+            const ym = cursor.getFullYear() + '-' + String(cursor.getMonth() + 1).padStart(2, '0');
+            if ((r.monthOverrides || {})[ym] !== undefined) amt = r.monthOverrides[ym];
+          }
+          allRec.push({ date: toLocalDateStr(new Date(cursor)), type: r.type, category: r.category, amount: amt });
+        }
+        if (r.frequency === 'daily')        cursor.setDate(cursor.getDate() + 1);
+        else if (r.frequency === 'weekly')  cursor.setDate(cursor.getDate() + 7);
+        else if (r.frequency === 'monthly') cursor.setMonth(cursor.getMonth() + 1);
+        else break;
+      }
+    });
+    period = savedPeriod; periodOffset = savedOffset;
+
+    // Deduplicate: drop manual entries that match a recurring one on same date/type/category
+    const recKeys = new Set(allRec.map(t => `${t.date}|${t.type}|${t.category}`));
+    const combined = [
+      ...manualInRange.filter(t => !recKeys.has(`${t.date}|${t.type}|${t.category}`)),
+      ...allRec
+    ];
+
+    let liveBalance = data.bankBalance;
+    combined.forEach(t => {
+      liveBalance += t.type === 'income' ? t.amount : -t.amount;
+    });
+
+    const asOf = snapDate.toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+    bankVal.textContent = fmt(liveBalance);
+    bankSub.textContent = `Based on balance of ${fmt(data.bankBalance)} set on ${asOf}`;
+    bankSub.style.color = liveBalance >= 0 ? 'var(--green)' : 'var(--red)';
+    bankInput.value = data.bankBalance;
+  } else if (data.bankBalance !== null) {
+    bankVal.textContent = fmt(data.bankBalance);
+    bankSub.textContent = 'Save balance to enable live tracking';
+    bankSub.style.color = '';
+    bankInput.value = data.bankBalance;
+  } else {
+    bankVal.textContent = 'Not set';
+    bankSub.textContent = 'Enter your current balance';
+    bankSub.style.color = '';
+    bankInput.value = '';
+  }
+
+  // ── Weekly budget ─────────────────────────────────────────────────────────────
+  renderWeeklyBudget(data);
+
+  // ── Upcoming 30 days ─────────────────────────────────────────────────────────
+  const rangeEnd = new Date(todayMid);
+  rangeEnd.setDate(rangeEnd.getDate() + 30);
+
+  const upcoming = [];
+  data.recurring.filter(r => r.enabled).forEach(r => {
+    const rStart = new Date(r.startDate + 'T00:00:00');
+
+    if (r.frequency === 'monthly-21st') {
+      for (let off = -1; off <= 2; off++) {
+        const d  = new Date(today.getFullYear(), today.getMonth() + off, 1);
+        const pd = getSalary21stDate(d.getFullYear(), d.getMonth());
+        if (pd >= todayMid && pd <= rangeEnd && pd >= rStart) {
+          const ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+          const amt = data.goals.salaryOverrides[ym] !== undefined ? data.goals.salaryOverrides[ym] : r.amount;
+          upcoming.push({ date: pd, name: r.name, amount: amt, type: r.type, subcategory: r.subcategory || null, recurringId: r.id });
+        }
+      }
+      return;
+    }
+
+    let cursor = new Date(rStart);
+    let iter = 0;
+    while (cursor < todayMid && iter++ < 3650) {
+      if (r.frequency === 'daily')        cursor.setDate(cursor.getDate() + 1);
+      else if (r.frequency === 'weekly')  cursor.setDate(cursor.getDate() + 7);
+      else if (r.frequency === 'monthly') cursor.setMonth(cursor.getMonth() + 1);
+      else { cursor.setFullYear(cursor.getFullYear() + 1); break; }
+    }
+    while (cursor <= rangeEnd) {
+      // For savings items, use month override if set
+      let amt = r.amount;
+      if (r.subcategory === 'savings') {
+        const ym = cursor.getFullYear() + '-' + String(cursor.getMonth() + 1).padStart(2, '0');
+        const overrides = r.monthOverrides || {};
+        if (overrides[ym] !== undefined) amt = overrides[ym];
+      }
+      upcoming.push({ date: new Date(cursor), name: r.name, amount: amt, type: r.type, subcategory: r.subcategory || null, recurringId: r.id });
+      if (r.frequency === 'daily')        cursor.setDate(cursor.getDate() + 1);
+      else if (r.frequency === 'weekly')  cursor.setDate(cursor.getDate() + 7);
+      else if (r.frequency === 'monthly') cursor.setMonth(cursor.getMonth() + 1);
+      else break;
+    }
+  });
+
+  upcoming.sort((a, b) => a.date - b.date);
+
+  const listEl = document.getElementById('ov-upcoming-list');
+  if (upcoming.length === 0) {
+    listEl.innerHTML = '<div class="empty"><div class="empty-icon">📭</div>No upcoming payments in the next 30 days</div>';
+    return;
+  }
+
+  listEl.innerHTML = upcoming.map(item => {
+    const daysUntil = Math.round((item.date - todayMid) / 86400000);
+    const dateLabel = item.date.toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+    const daysLabel = daysUntil === 0 ? 'Today' : daysUntil === 1 ? 'Tomorrow' : `in ${daysUntil}d`;
+    const amtClass  = item.type === 'income' ? 'green' : 'red';
+    const amtSign   = item.type === 'income' ? '+' : '−';
+    const scBadge   =
+      item.subcategory === 'bill'         ? '<span class="badge badge-bill" style="font-size:10px;margin-right:4px;">Bill</span>' :
+      item.subcategory === 'subscription' ? '<span class="badge badge-sub" style="font-size:10px;margin-right:4px;">Sub</span>' :
+      item.subcategory === 'savings'      ? '<span class="badge badge-savings" style="font-size:10px;margin-right:4px;">Savings</span>' : '';
+    const editBtn = item.subcategory === 'savings'
+      ? `<button class="btn btn-ghost btn-sm" style="margin-left:8px;" onclick="openSavingsModal('${item.recurringId}')">✏️</button>`
+      : '';
+    return `
+      <div class="upcoming-item">
+        <div class="upcoming-date-col">
+          <div class="upcoming-day-badge">${dateLabel}</div>
+          <div class="upcoming-days-until">${daysLabel}</div>
+        </div>
+        <div class="upcoming-name">${scBadge}${escHtml(item.name)}</div>
+        <div class="upcoming-amount ${amtClass}">${amtSign}${fmt(item.amount)}${editBtn}</div>
+      </div>`;
+  }).join('');
+}
+
+// ─── WEEKLY BUDGET ────────────────────────────────────────────────────────────
+function saveWeeklyBudget() {
+  const val = parseFloat(document.getElementById('weekly-budget-input').value);
+  if (isNaN(val) || val <= 0) { alert('Enter a valid weekly budget amount.'); return; }
+  const data = getData();
+  data.weeklyBudget = val;
+  saveData(data);
+  renderOverview();
+}
+
+function renderWeeklyBudget(data) {
+  const budget = data.weeklyBudget;
+  const budgetEl = document.getElementById('weekly-budget-input');
+  if (budgetEl && budget) budgetEl.value = budget;
+
+  const bodyEl    = document.getElementById('weekly-budget-body');
+  const leftoverEl = document.getElementById('monthly-leftover-body');
+
+  if (!budget) {
+    bodyEl.innerHTML    = '<div style="font-size:12px;color:var(--text-muted);">Set a weekly budget above to track spending.</div>';
+    leftoverEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Set a weekly budget to see monthly leftover.</div>';
+    return;
+  }
+
+  // Get all transactions (manual + recurring) for this month, expenses only,
+  // excluding bills/subs/savings — just day-to-day spending
+  const savedPeriod = period, savedOffset = periodOffset;
+  period = 'month'; periodOffset = 0;
+  const monthTxs = getAllTxForPeriod();
+  period = savedPeriod; periodOffset = savedOffset;
+
+  const spendingTxs = monthTxs.filter(t => {
+    if (t.type !== 'expense') return false;
+    const src = t.isRecurring ? data.recurring.find(r => t.id.startsWith(r.id + '_')) : null;
+    const sc = src ? src.subcategory : null;
+    return sc !== 'bill' && sc !== 'subscription' && sc !== 'savings';
+  });
+
+  // Group by ISO week (Mon–Sun), label as "Week 1", "Week 2" etc within the month
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEnd   = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+  // Build week buckets: each week starts on Monday
+  const weeks = [];
+  let wStart = new Date(monthStart);
+  // Rewind to Monday of the week containing monthStart
+  const dow = wStart.getDay();
+  wStart.setDate(wStart.getDate() - (dow === 0 ? 6 : dow - 1));
+  let weekNum = 1;
+  while (wStart <= monthEnd) {
+    const wEnd = new Date(wStart); wEnd.setDate(wEnd.getDate() + 6); wEnd.setHours(23,59,59);
+    const label = `Week ${weekNum}`;
+    const spent = spendingTxs
+      .filter(t => { const d = new Date(t.date + 'T00:00:00'); return d >= wStart && d <= wEnd; })
+      .reduce((s, t) => s + t.amount, 0);
+    const isCurrent = now >= wStart && now <= wEnd;
+    weeks.push({ label, spent, isCurrent, wStart: new Date(wStart), wEnd: new Date(wEnd) });
+    wStart.setDate(wStart.getDate() + 7);
+    weekNum++;
+  }
+
+  // Current week section
+  const currentWeek = weeks.find(w => w.isCurrent) || weeks[weeks.length - 1];
+  const pct = Math.min(100, (currentWeek.spent / budget) * 100);
+  const over = currentWeek.spent > budget;
+  const barColor = over ? 'var(--red)' : pct > 75 ? 'var(--yellow)' : 'var(--green)';
+
+  bodyEl.innerHTML = `
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:2px;">This week's spending</div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+      <span style="font-size:20px;font-weight:800;color:${over ? 'var(--red)' : 'var(--text)'}">${fmt(currentWeek.spent)}</span>
+      <span style="font-size:12px;color:var(--text-muted);">of ${fmt(budget)} budget</span>
+    </div>
+    <div class="budget-bar-wrap">
+      <div class="budget-bar" style="width:${pct}%;background:${barColor};"></div>
+    </div>
+    <div style="font-size:11px;color:${over ? 'var(--red)' : 'var(--text-muted)'};">
+      ${over ? `⚠️ ${fmt(currentWeek.spent - budget)} over budget` : `${fmt(budget - currentWeek.spent)} remaining`}
+    </div>
+    <div class="budget-weeks" style="margin-top:12px;">
+      ${weeks.map(w => {
+        const wp = Math.min(100, (w.spent / budget) * 100);
+        const wOver = w.spent > budget;
+        const wColor = wOver ? 'var(--red)' : wp > 75 ? 'var(--yellow)' : 'var(--green)';
+        return `<div class="budget-week-row" style="${w.isCurrent ? 'font-weight:700;' : ''}">
+          <div class="budget-week-label">${w.label}</div>
+          <div class="budget-week-bar-wrap"><div class="budget-week-bar" style="width:${wp}%;background:${wColor};"></div></div>
+          <div class="budget-week-amt" style="color:${wOver ? 'var(--red)' : 'var(--text)'}">${fmt(w.spent)}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  // Monthly leftover
+  const weeksInMonth = weeks.length;
+  const totalBudget  = budget * weeksInMonth;
+  const totalSpent   = weeks.reduce((s, w) => s + w.spent, 0);
+  // Only count past+current weeks for "spent so far"
+  const pastWeeks    = weeks.filter(w => w.wEnd <= now || w.isCurrent);
+  const pastBudget   = budget * pastWeeks.length;
+  const pastSpent    = pastWeeks.reduce((s, w) => s + w.spent, 0);
+  const leftoverSoFar = pastBudget - pastSpent;
+  const projectedLeftover = totalBudget - totalSpent;
+
+  leftoverEl.innerHTML = `
+    <div style="margin-bottom:12px;">
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">SO FAR THIS MONTH</div>
+      <div class="leftover-pill ${leftoverSoFar < 0 ? 'over' : ''}">
+        ${leftoverSoFar >= 0 ? '✅' : '⚠️'} ${leftoverSoFar >= 0 ? fmt(leftoverSoFar) + ' unspent' : fmt(Math.abs(leftoverSoFar)) + ' over'}
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">${fmt(pastSpent)} spent of ${fmt(pastBudget)} budgeted (${pastWeeks.length} week${pastWeeks.length !== 1 ? 's' : ''})</div>
+    </div>
+    <div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">PROJECTED END OF MONTH</div>
+      <div class="leftover-pill ${projectedLeftover < 0 ? 'over' : ''}">
+        ${projectedLeftover >= 0 ? '📈' : '📉'} ${projectedLeftover >= 0 ? fmt(projectedLeftover) + ' projected surplus' : fmt(Math.abs(projectedLeftover)) + ' projected deficit'}
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">${fmt(budget)} × ${weeksInMonth} weeks = ${fmt(totalBudget)} total budget</div>
+    </div>`;
+}
+
+// ─── CALENDAR ─────────────────────────────────────────────────────────────────
+let calYear  = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+
+function renderCalendar() {
+  const data  = getData();
+  const today = new Date();
+
+  document.getElementById('cal-title').textContent =
+    new Date(calYear, calMonth, 1).toLocaleDateString('en-IE', { month: 'long', year: 'numeric' });
+
+  // Collect all transactions for this calendar month
+  const savedPeriod = period, savedOffset = periodOffset;
+  const nowReal = new Date();
+  const targetOffset = (calYear - nowReal.getFullYear()) * 12 + (calMonth - nowReal.getMonth());
+  period = 'month'; periodOffset = targetOffset;
+  const monthTxs = getAllTxForPeriod();
+  period = savedPeriod; periodOffset = savedOffset;
+
+  // Group by date string
+  const byDate = {};
+  monthTxs.forEach(t => {
+    if (!byDate[t.date]) byDate[t.date] = [];
+    byDate[t.date].push(t);
+  });
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay(); // 0=Sun
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  // Start grid on Monday (shift Sunday from 0 to 7)
+  const startOffset = firstDay === 0 ? 6 : firstDay - 1;
+
+  const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  let html = DAYS.map(d => `<div class="cal-dow">${d}</div>`).join('');
+
+  // Leading empty cells
+  for (let i = 0; i < startOffset; i++) html += '<div class="cal-day empty-day"></div>';
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${calYear}-${String(calMonth + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday = d === today.getDate() && calMonth === today.getMonth() && calYear === today.getFullYear();
+    const txs = byDate[dateStr] || [];
+
+    let netDay = txs.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+    const MAX_SHOW = 3;
+    const shown = txs.slice(0, MAX_SHOW);
+    const extra = txs.length - MAX_SHOW;
+
+    const txHtml = shown.map(t => {
+      const src = t.isRecurring ? data.recurring.find(r => t.id.startsWith(r.id + '_')) : null;
+      const sc = src ? src.subcategory : null;
+      const cls = sc === 'savings' ? 'savings' : t.type === 'income' ? 'income' : 'expense';
+      const sign = t.type === 'income' ? '+' : '−';
+      return `<div class="cal-tx ${cls}" title="${t.desc}">${sign}${fmt(t.amount)}</div>`;
+    }).join('');
+
+    const extraHtml = extra > 0 ? `<div class="cal-more">+${extra} more</div>` : '';
+    const totalHtml = txs.length > 0
+      ? `<div class="cal-day-total" style="color:${netDay >= 0 ? 'var(--green)' : 'var(--red)'}">${netDay >= 0 ? '+' : ''}${fmt(netDay)}</div>`
+      : '';
+
+    html += `
+      <div class="cal-day${isToday ? ' today' : ''}">
+        <div class="cal-day-num">${d}</div>
+        ${txHtml}${extraHtml}${totalHtml}
+      </div>`;
+  }
+
+  document.getElementById('cal-grid').innerHTML = html;
+}
+
+// ─── INDEXEDDB HELPERS ────────────────────────────────────────────────────────
+function openPayslipDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('payslip_store', 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('pdfs', { keyPath: 'id' });
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+function savePayslipPDF(id, buf) {
+  return openPayslipDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction('pdfs', 'readwrite');
+    tx.objectStore('pdfs').put({ id, buf });
+    tx.oncomplete = resolve;
+    tx.onerror = e => reject(e.target.error);
+  }));
+}
+function getPayslipPDF(id) {
+  return openPayslipDB().then(db => new Promise((resolve, reject) => {
+    const req = db.transaction('pdfs', 'readonly').objectStore('pdfs').get(id);
+    req.onsuccess = e => resolve(e.target.result ? e.target.result.buf : null);
+    req.onerror   = e => reject(e.target.error);
+  }));
+}
+function deletePayslipPDF(id) {
+  return openPayslipDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction('pdfs', 'readwrite');
+    tx.objectStore('pdfs').delete(id);
+    tx.oncomplete = resolve;
+    tx.onerror = e => reject(e.target.error);
+  }));
+}
+
+// ─── PIN HELPERS ──────────────────────────────────────────────────────────────
+async function hashPin(pin) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pin));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function setPayslipPin(pin) {
+  const data = getData();
+  data.payslipPin = await hashPin(pin);
+  saveData(data);
+}
+async function verifyPayslipPin(pin) {
+  const data = getData();
+  if (!data.payslipPin) return false;
+  return (await hashPin(pin)) === data.payslipPin;
+}
+
+// ─── PAYSLIPS TAB ─────────────────────────────────────────────────────────────
+let pendingPinAction = null;
+
+function renderPayslips() {
+  const data = getData();
+
+  const pinBody = document.getElementById('payslip-pin-body');
+  if (data.payslipPin) {
+    pinBody.innerHTML = `
+      <div class="pin-set-row">
+        <span style="font-size:13px;">🔒 PIN is set — payslips are protected.</span>
+        <button class="btn btn-ghost btn-sm" onclick="openChangePin()">Change PIN</button>
+      </div>`;
+  } else {
+    pinBody.innerHTML = `
+      <div class="pin-set-row">
+        <span style="font-size:13px;color:var(--text-muted);">No PIN set yet. You'll be asked to set one when you view a payslip.</span>
+        <button class="btn btn-ghost btn-sm" onclick="openSetPin()">Set PIN now</button>
+      </div>`;
+  }
+
+  const listBody = document.getElementById('payslip-list-body');
+  if (data.payslips.length === 0) {
+    listBody.innerHTML = '<div class="empty"><div class="empty-icon">📄</div>No payslips uploaded yet. Drop a PDF in the Recurring tab.</div>';
+  } else {
+    const sorted = [...data.payslips].sort((a, b) => b.ym.localeCompare(a.ym));
+    listBody.innerHTML = sorted.map(p => {
+      const monthLabel = new Date(p.ym + '-01').toLocaleDateString('en-IE', { month: 'long', year: 'numeric' });
+      const grossStr = p.grossPay != null ? `Gross: <strong>${fmt(p.grossPay)}</strong>` : '';
+      const taxStr   = p.taxPaid  != null ? `Tax: <strong style="color:var(--red)">${fmt(p.taxPaid)}</strong>` : '';
+      const netStr   = `Net: <strong style="color:var(--green)">${fmt(p.netPay)}</strong>`;
+      const amounts  = [grossStr, taxStr, netStr].filter(Boolean).join(' &nbsp;·&nbsp; ');
+      return `
+        <div class="payslip-row">
+          <div class="payslip-month-badge">${monthLabel}</div>
+          <div class="payslip-meta">${escHtml(p.filename)} &nbsp;·&nbsp; Pay date: ${p.payDate}</div>
+          <div class="payslip-amounts">${amounts}</div>
+          <div class="payslip-actions">
+            <button class="btn btn-ghost btn-sm" onclick="openPayslipViewer('${p.id}')">👁 View</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadPayslip('${p.id}')">⬇ Download</button>
+            <button class="btn btn-ghost btn-sm" onclick="deletePayslip('${p.id}')" style="color:var(--red)">🗑</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  const cmpBody = document.getElementById('payslip-compare-body');
+  if (data.payslips.length === 0) {
+    cmpBody.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Upload payslips to see the comparison.</div>';
+  } else {
+    const sorted = [...data.payslips].sort((a, b) => a.ym.localeCompare(b.ym));
+    const hasGross = sorted.some(p => p.grossPay != null);
+    const hasTax   = sorted.some(p => p.taxPaid  != null);
+    const headers  = ['Month', 'Pay Date', ...(hasGross ? ['Gross Pay'] : []), ...(hasTax ? ['Tax Paid'] : []), 'Net Pay'];
+    const rows = sorted.map(p => {
+      const monthLabel = new Date(p.ym + '-01').toLocaleDateString('en-IE', { month: 'short', year: 'numeric' });
+      return `<tr>
+        <td>${monthLabel}</td>
+        <td>${p.payDate}</td>
+        ${hasGross ? `<td>${p.grossPay != null ? fmt(p.grossPay) : '—'}</td>` : ''}
+        ${hasTax   ? `<td class="col-tax">${p.taxPaid != null ? fmt(p.taxPaid) : '—'}</td>` : ''}
+        <td class="col-net">${fmt(p.netPay)}</td>
+      </tr>`;
+    }).join('');
+    cmpBody.innerHTML = `
+      <table class="comparison-table">
+        <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  }
+}
+
+function openSetPin(afterAction) {
+  pendingPinAction = afterAction || null;
+  document.getElementById('pin-modal-title').textContent = 'Set a PIN';
+  document.getElementById('pin-modal-label').textContent = 'Choose a PIN (4–8 characters)';
+  document.getElementById('pin-confirm-row').style.display = '';
+  document.getElementById('pin-confirm-input').value = '';
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pin-error').style.display = 'none';
+  document.getElementById('pin-confirm-btn').textContent = 'Set PIN';
+  document.getElementById('pin-modal').classList.add('open');
+  setTimeout(() => document.getElementById('pin-input').focus(), 50);
+}
+
+function openChangePin() {
+  pendingPinAction = { action: 'change' };
+  document.getElementById('pin-modal-title').textContent = 'Change PIN';
+  document.getElementById('pin-modal-label').textContent = 'Current PIN';
+  document.getElementById('pin-confirm-row').style.display = 'none';
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pin-error').style.display = 'none';
+  document.getElementById('pin-confirm-btn').textContent = 'Verify';
+  document.getElementById('pin-modal').classList.add('open');
+  setTimeout(() => document.getElementById('pin-input').focus(), 50);
+}
+
+function openPinPrompt(action, id) {
+  const data = getData();
+  if (!data.payslipPin) { openSetPin({ action: 'set-then-' + action, id }); return; }
+  pendingPinAction = { action, id };
+  document.getElementById('pin-modal-title').textContent = 'Enter PIN';
+  document.getElementById('pin-modal-label').textContent = 'PIN';
+  document.getElementById('pin-confirm-row').style.display = 'none';
+  document.getElementById('pin-input').value = '';
+  document.getElementById('pin-error').style.display = 'none';
+  document.getElementById('pin-confirm-btn').textContent = 'Unlock';
+  document.getElementById('pin-modal').classList.add('open');
+  setTimeout(() => document.getElementById('pin-input').focus(), 50);
+}
+
+function closePinModal() {
+  document.getElementById('pin-modal').classList.remove('open');
+  pendingPinAction = null;
+}
+
+async function confirmPin() {
+  const pin    = document.getElementById('pin-input').value.trim();
+  const errEl  = document.getElementById('pin-error');
+  errEl.style.display = 'none';
+  if (!pin) { errEl.textContent = 'Please enter a PIN.'; errEl.style.display = 'block'; return; }
+
+  const action = pendingPinAction;
+
+  // No action or explicit set — setting a brand new PIN
+  if (!action || action.action === undefined) {
+    const conf = document.getElementById('pin-confirm-input').value.trim();
+    if (pin !== conf)   { errEl.textContent = 'PINs do not match.';             errEl.style.display = 'block'; return; }
+    if (pin.length < 4) { errEl.textContent = 'PIN must be at least 4 characters.'; errEl.style.display = 'block'; return; }
+    await setPayslipPin(pin); closePinModal(); renderPayslips(); return;
+  }
+
+  // Change PIN step 1: verify current
+  if (action.action === 'change') {
+    if (!await verifyPayslipPin(pin)) { errEl.textContent = 'Incorrect PIN.'; errEl.style.display = 'block'; return; }
+    closePinModal();
+    pendingPinAction = { action: 'setnew' };
+    document.getElementById('pin-modal-title').textContent = 'Set New PIN';
+    document.getElementById('pin-modal-label').textContent = 'New PIN (4–8 characters)';
+    document.getElementById('pin-confirm-row').style.display = '';
+    document.getElementById('pin-confirm-input').value = '';
+    document.getElementById('pin-input').value = '';
+    document.getElementById('pin-confirm-btn').textContent = 'Set PIN';
+    document.getElementById('pin-modal').classList.add('open');
+    setTimeout(() => document.getElementById('pin-input').focus(), 50);
+    return;
+  }
+
+  // Change PIN step 2: set new PIN
+  if (action.action === 'setnew') {
+    const conf = document.getElementById('pin-confirm-input').value.trim();
+    if (pin !== conf)   { errEl.textContent = 'PINs do not match.';             errEl.style.display = 'block'; return; }
+    if (pin.length < 4) { errEl.textContent = 'PIN must be at least 4 characters.'; errEl.style.display = 'block'; return; }
+    await setPayslipPin(pin); closePinModal(); renderPayslips(); return;
+  }
+
+  // Set-then-view/download: no PIN existed, user is setting it now
+  if (action.action === 'set-then-view' || action.action === 'set-then-download') {
+    const conf = document.getElementById('pin-confirm-input').value.trim();
+    if (pin !== conf)   { errEl.textContent = 'PINs do not match.';             errEl.style.display = 'block'; return; }
+    if (pin.length < 4) { errEl.textContent = 'PIN must be at least 4 characters.'; errEl.style.display = 'block'; return; }
+    await setPayslipPin(pin);
+    closePinModal();
+    renderPayslips();
+    const next = action.action === 'set-then-view' ? 'view' : 'download';
+    openPinPrompt(next, action.id);
+    return;
+  }
+
+  // Normal unlock: verify then act
+  if (!await verifyPayslipPin(pin)) { errEl.textContent = 'Incorrect PIN.'; errEl.style.display = 'block'; return; }
+  closePinModal();
+
+  if (action.action === 'view') {
+    const buf = await getPayslipPDF(action.id);
+    if (!buf) { alert('PDF not found in storage.'); return; }
+    window.open(URL.createObjectURL(new Blob([buf], { type: 'application/pdf' })), '_blank');
+  } else if (action.action === 'download') {
+    const data = getData();
+    const meta = data.payslips.find(p => p.id === action.id);
+    const buf  = await getPayslipPDF(action.id);
+    if (!buf) { alert('PDF not found in storage.'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
+    a.download = meta ? meta.filename : 'payslip.pdf';
+    a.click();
+  }
+}
+
+function openPayslipViewer(id) { openPinPrompt('view', id); }
+function downloadPayslip(id)   { openPinPrompt('download', id); }
+
+function deletePayslip(id) {
+  const data  = getData();
+  const meta  = data.payslips.find(p => p.id === id);
+  const label = meta ? new Date(meta.ym + '-01').toLocaleDateString('en-IE', { month: 'long', year: 'numeric' }) : 'this payslip';
+  if (!confirm(`Delete ${label}? This cannot be undone.`)) return;
+  data.payslips = data.payslips.filter(p => p.id !== id);
+  saveData(data);
+  deletePayslipPDF(id);
+  renderPayslips();
+}
+
+// ─── RENDER ALL ───────────────────────────────────────────────────────────────
+function renderAll() {
+  renderHeader();
+  renderOverview();
+  renderDashboard();
+  renderTransactions();
+  renderRecurring();
+  renderGoals();
+  renderCalendar();
+  renderPayslips();
+}
+
+// ─── EVENT LISTENERS ──────────────────────────────────────────────────────────
+document.querySelectorAll('.period-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    period = btn.dataset.p;
+    periodOffset = 0;
+    document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderAll();
+  });
+});
+
+document.getElementById('prev-btn').addEventListener('click', () => { periodOffset--; renderAll(); });
+document.getElementById('next-btn').addEventListener('click', () => { periodOffset++; renderAll(); });
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    renderAll();
+  });
+});
+
+document.getElementById('add-tx-btn').addEventListener('click', addTransaction);
+document.getElementById('tx-type').addEventListener('change', populateCategoryDropdowns);
+document.getElementById('tx-search').addEventListener('input', renderTransactions);
+document.getElementById('tx-filter-type').addEventListener('change', renderTransactions);
+document.getElementById('tx-filter-cat').addEventListener('change', renderTransactions);
+
+document.querySelectorAll('#tx-table th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const field = th.dataset.sort;
+    if (sortField === field) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    else { sortField = field; sortDir = 'asc'; }
+    renderTransactions();
+  });
+});
+
+document.getElementById('add-rec-btn').addEventListener('click', addRecurring);
+document.getElementById('rec-type').addEventListener('change', populateCategoryDropdowns);
+document.getElementById('save-goal-btn').addEventListener('click', saveGoal);
+document.getElementById('save-total-goal-btn').addEventListener('click', saveTotalGoal);
+document.getElementById('save-edit-btn').addEventListener('click', saveEdit);
+document.getElementById('cancel-edit-btn').addEventListener('click', closeModal);
+document.getElementById('modal-close').addEventListener('click', closeModal);
+document.getElementById('edit-type').addEventListener('change', () => {
+  const type = document.getElementById('edit-type').value;
+  const sel = document.getElementById('edit-cat');
+  sel.innerHTML = CATEGORIES[type].map(c => `<option value="${c}">${c}</option>`).join('');
+});
+document.getElementById('edit-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('edit-modal')) closeModal();
+});
+document.getElementById('savings-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('savings-modal')) closeSavingsModal();
+});
+document.getElementById('pin-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('pin-modal')) closePinModal();
+});
+document.getElementById('pin-confirm-btn').addEventListener('click', confirmPin);
+document.getElementById('pin-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmPin();
+});
+document.getElementById('pin-confirm-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmPin();
+});
+
+document.getElementById('cal-prev').addEventListener('click', () => {
+  calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar();
+});
+document.getElementById('cal-next').addEventListener('click', () => {
+  calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar();
+});
+document.getElementById('cal-today-btn').addEventListener('click', () => {
+  const n = new Date(); calYear = n.getFullYear(); calMonth = n.getMonth(); renderCalendar();
+});
+
+// Enter key on tx form
+['tx-desc','tx-amount','tx-date'].forEach(id => {
+  document.getElementById(id)?.addEventListener('keydown', e => { if (e.key === 'Enter') addTransaction(); });
+});
+
+// ─── PAYSLIP IMPORT ───────────────────────────────────────────────────────────
+function setupPayslipImport() {
+  const zone = document.getElementById('import-zone');
+  const fileInput = document.getElementById('payslip-file');
+
+  zone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) processPayslipFile(e.target.files[0]);
+    fileInput.value = '';
+  });
+
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type === 'application/pdf') processPayslipFile(file);
+    else showImportResult('error', 'Please drop a PDF file.');
+  });
+}
+
+function processPayslipFile(file) {
+  if (!window.pdfjsLib) {
+    showImportResult('error', 'PDF reader is still loading — please try again in a moment.');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const buf = e.target.result;
+    pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise.then(pdf => {
+      pdf.getPage(1).then(page => {
+        page.getTextContent().then(content => {
+          const text = content.items.map(i => i.str).join(' ');
+          parseAndImportPayslip(text, buf, file.name);
+        });
+      });
+    }).catch(() => showImportResult('error', 'Could not read PDF. Make sure it is not password protected.'));
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseAndImportPayslip(text, arrayBuffer, filename) {
+  const dateMatch  = text.match(/Pay\s+Date[:\s]+(\d{2})\.(\d{2})\.(\d{4})/i);
+  const netMatch   = text.match(/Net\s+Pay\s+([\d,]+\.?\d*)/i);
+
+  if (!dateMatch || !netMatch) {
+    showImportResult('error', 'Could not find Pay Date or Net Pay in this PDF. Is this the correct payslip format?');
+    return;
+  }
+
+  const day   = parseInt(dateMatch[1], 10);
+  const month = parseInt(dateMatch[2], 10) - 1;
+  const year  = parseInt(dateMatch[3], 10);
+  const payDate = new Date(year, month, day);
+  const dateStr = toLocalDateStr(payDate);
+  const netPay  = parseFloat(netMatch[1].replace(/,/g, ''));
+  const ym = year + '-' + String(month + 1).padStart(2, '0');
+
+  // Try to extract gross pay and tax (PAYE + USC + PRSI)
+  const grossMatch = text.match(/Gross\s+Pay\s+([\d,]+\.?\d*)/i);
+  const grossPay   = grossMatch ? parseFloat(grossMatch[1].replace(/,/g, '')) : null;
+  let taxPaid = null;
+  const payeMatch  = text.match(/PAYE\s+([\d,]+\.?\d*)/i);
+  const uscMatch   = text.match(/USC\s+([\d,]+\.?\d*)/i);
+  const prsiMatch  = text.match(/PRSI\s+([\d,]+\.?\d*)/i);
+  if (payeMatch || uscMatch || prsiMatch) {
+    taxPaid = (payeMatch  ? parseFloat(payeMatch[1].replace(/,/g, ''))  : 0)
+            + (uscMatch   ? parseFloat(uscMatch[1].replace(/,/g, ''))   : 0)
+            + (prsiMatch  ? parseFloat(prsiMatch[1].replace(/,/g, ''))  : 0);
+  }
+
+  const data = getData();
+
+  // ── Salary recurring override ────────────────────────────────────────────────
+  const salaryRec = data.recurring.find(r => r.frequency === 'monthly-21st' && r.type === 'income');
+  let successMsg;
+  if (salaryRec) {
+    const existing  = data.goals.salaryOverrides[ym];
+    const wasUpdate = existing !== undefined && existing !== netPay;
+    if (existing === netPay) {
+      successMsg = `✅ Salary for ${ym} already recorded as ${fmt(netPay)} — no change needed.`;
+    } else {
+      data.goals.salaryOverrides[ym] = netPay;
+      successMsg = wasUpdate
+        ? `✅ Updated salary for ${ym}: ${fmt(existing)} → ${fmt(netPay)}`
+        : `✅ Salary for ${ym} set to ${fmt(netPay)} (pay date ${dateStr})`;
+    }
+  } else {
+    const newRec = {
+      id: uid(), name: 'Salary', type: 'income', category: 'Salary',
+      amount: netPay, frequency: 'monthly-21st',
+      startDate: toLocalDateStr(new Date(year, month, 1)),
+      enabled: true, dayOfMonth: null, subcategory: null, monthOverrides: {}
+    };
+    data.recurring.push(newRec);
+    data.goals.salaryOverrides[ym] = netPay;
+    successMsg = `✅ Created recurring salary of ${fmt(netPay)} from payslip (pay date ${dateStr})`;
+  }
+
+  // ── Save payslip metadata + PDF ──────────────────────────────────────────────
+  if (arrayBuffer) {
+    // Remove old entry for same month if it exists (replace)
+    const oldEntry = data.payslips.find(p => p.ym === ym);
+    if (oldEntry) {
+      deletePayslipPDF(oldEntry.id);
+      data.payslips = data.payslips.filter(p => p.ym !== ym);
+    }
+    const psId = uid();
+    data.payslips.push({
+      id: psId, ym, payDate: dateStr,
+      filename: filename || 'payslip.pdf',
+      netPay, grossPay, taxPaid,
+      uploadedAt: new Date().toISOString()
+    });
+    savePayslipPDF(psId, arrayBuffer);
+  }
+
+  saveData(data);
+  renderAll();
+  showImportResult('success', successMsg);
+}
+
+function showImportResult(type, msg) {
+  const el = document.getElementById('import-result');
+  el.className = 'import-result ' + type;
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+
+// ─── THEME ────────────────────────────────────────────────────────────────────
+function initTheme() {
+  const saved = localStorage.getItem('budget_theme');
+  if (saved === 'light') document.body.classList.add('light');
+  updateThemeBtn();
+}
+function updateThemeBtn() {
+  const btn = document.getElementById('theme-toggle-btn');
+  if (btn) btn.textContent = document.body.classList.contains('light') ? '🌙' : '☀️';
+}
+function toggleTheme() {
+  document.body.classList.toggle('light');
+  localStorage.setItem('budget_theme', document.body.classList.contains('light') ? 'light' : 'dark');
+  updateThemeBtn();
+  renderDashboard(); // redraw charts with new colors
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+let _appSetUp = false;
+
+function bootApp() {
+  document.getElementById('auth-screen').classList.add('hidden');
+
+  if (!_appSetUp) {
+    _appSetUp = true;
+
+    const today = toLocalDateStr(new Date());
+    document.getElementById('tx-date').value = today;
+    const recStartEl = document.getElementById('rec-start');
+    if (recStartEl) recStartEl.value = today;
+
+    populateCategoryDropdowns();
+    setupPayslipImport();
+
+    document.getElementById('rec-freq').addEventListener('change', updateRecFreqFields);
+    updateRecFreqFields();
+    document.getElementById('qa-add-btn').addEventListener('click', addQuickRecurring);
+
+    document.addEventListener('click', e => {
+      const sw = document.getElementById('profile-switcher');
+      if (sw && !sw.contains(e.target)) {
+        document.getElementById('profile-dropdown').classList.add('hidden');
+      }
+    });
+
+    document.getElementById('profile-switcher-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      toggleProfileDropdown();
+    });
+
+    document.getElementById('profile-modal').addEventListener('click', e => {
+      if (e.target === document.getElementById('profile-modal')) closeProfileModal();
+    });
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { renderDashboard(); }, 150);
+    });
+  }
+
+  // Always run on every profile activation
+  renderProfileSwitcher();
+  renderAll();
+}
+
+function init() {
+  migrateV1IfNeeded();
+  initTheme();
+  document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
+
+  const reg = getRegistry();
+  if (reg.profiles.length === 0 || !checkSessionAuth()) {
+    renderAuthScreen();
+    return;
+  }
+  bootApp();
+}
+
+init();
+</script>
+</body>
+</html>
